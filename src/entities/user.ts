@@ -1,7 +1,33 @@
-// /* eslint-disable indent */
-// import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  Index,
+} from "typeorm";
 
-// @Entity({ name: 'users' })
-// export class User {
-// 
-// }
+@Entity("users")
+export class User {
+  @PrimaryGeneratedColumn("uuid")
+    id!: string;
+
+  @Index({ unique: true })
+  @Column()
+    email!: string;
+
+  @Column()
+    password!: string;
+
+  @Column()
+    firstName!: string;
+
+  @Column()
+    lastName!: string;
+
+  @CreateDateColumn()
+    createdAt!: Date;
+
+  @UpdateDateColumn()
+    updatedAt!: Date;
+}

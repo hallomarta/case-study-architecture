@@ -1,25 +1,31 @@
-// import { scrypt, randomBytes } from 'crypto';
-// import { injectable } from 'inversify';
-// import { promisify } from 'util';
+import { scrypt, randomBytes, timingSafeEqual } from "crypto";
+import { promisify } from "util";
+import { injectable } from "inversify";
 
-// export interface PasswordManagerService {
-//     toHash(password: string): Promise<string>;
-//     compare(storedPassword: string, suppliedPassword: string): Promise<boolean>;
-// }
+const scryptAsync = promisify(scrypt);
 
-// const scryptAsync = promisify(scrypt);
+export interface IPasswordManagerService {
+  toHash(password: string): Promise<string>;
+  compare(storedPassword: string, suppliedPassword: string): Promise<boolean>;
+}
 
-// /**
-//  * A utility class to hash user password before storing in DB
-//  * and compares user supplied passowrd with the stored hash
-//  */
-// @injectable()
-// export class PasswordManagerServiceImpl implements PasswordManagerService {
-//     async toHash(password: string) {
-//         // HANDLE HASHING HERE
-//     }
+@injectable()
+export class PasswordManagerService implements IPasswordManagerService {
+  async toHash(password: string): Promise<string> {
+    const salt = randomBytes(8).toString("hex");
+    const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+    return `${buf.toString("hex")}.${salt}`;
+  }
 
-//     async compare(storedPassword: string, suppliedPassword: string) {
-//         // HANDLE COMPARISON HERE
-//     }
-// }
+  async compare(stored: string, supplied: string): Promise<boolean> {
+    const [hashedPassword, salt] = stored.split(".");
+    if (!hashedPassword || !salt) return false;
+
+    const buf = (await scryptAsync(supplied, salt, 64)) as Buffer;
+
+    return timingSafeEqual(
+      Uint8Array.from(Buffer.from(hashedPassword, "hex")),
+      Uint8Array.from(buf)
+    );
+  }
+}
