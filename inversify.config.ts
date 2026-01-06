@@ -3,7 +3,7 @@ import { Container } from "inversify";
 import "./src/controllers";
 
 import { UserService, PasswordManagerService } from "./src/services";
-import { UserRepository } from "./src/repositories";
+import { RefreshTokenRepository, UserRepository } from "./src/repositories";
 
 import { TYPES } from "./src/lib";
 
@@ -17,3 +17,6 @@ diContainer
 
 // bind repositories
 diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepository);
+diContainer
+  .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
+  .to(RefreshTokenRepository);

@@ -11,19 +11,26 @@ import { inject } from "inversify";
 
 import { UserService } from "../services/user-service";
 import { requireAuth, AuthRequest } from "../lib/middlewares/auth";
-import { TYPES, RegisterUserDto, LoginUserDto, UpdateUserDto } from "../lib";
+import {
+  TYPES,
+  RegisterUserDto,
+  LoginUserDto,
+  UpdateUserDto,
+  loginLimiter,
+  registerLimiter,
+} from "../lib";
 
 @controller("/users")
 export class UserController {
   constructor(@inject(TYPES.UserService) private userService: UserService) {}
 
-  @httpPost("/register")
+  @httpPost("/register", registerLimiter)
   async register(@requestBody() data: RegisterUserDto, @response() res) {
     const user = await this.userService.register(data);
     res.status(201).send(user);
   }
 
-  @httpPost("/login")
+  @httpPost("/login", loginLimiter)
   async login(@requestBody() data: LoginUserDto, @response() res) {
     const token = await this.userService.authenticate(
       data.email,
@@ -50,5 +57,21 @@ export class UserController {
       lastName,
     });
     res.send(user);
+  }
+
+  @httpPost("/refresh")
+  async refresh(
+    @requestBody() body: { refreshToken: string },
+    @response() res
+  ) {
+    const { refreshToken } = body;
+    const tokens = await this.userService.refreshTokens(refreshToken);
+    res.send(tokens);
+  }
+
+  @httpPost("/logout")
+  async logout(@requestBody() body: { refreshToken: string }, @response() res) {
+    await this.userService.revokeRefreshToken(body.refreshToken);
+    res.send({ message: "Logged out" });
   }
 }

@@ -1,6 +1,6 @@
 import type { Application } from "express";
-
 import request from "supertest";
+
 import { createTestApp } from "../../create-test-app";
 import { setupTestDB, teardownTestDB } from "../../../jest.setup";
 
@@ -23,7 +23,8 @@ describe("UserController", () => {
     lastName: "User",
   };
 
-  let token: string;
+  let accessToken: string;
+  let refreshToken: string;
 
   it("registers a user", async () => {
     const res = await request(app)
@@ -42,14 +43,17 @@ describe("UserController", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(res.body.token).toBeDefined();
-    token = res.body.token;
+    expect(res.body.accessToken).toBeDefined();
+    expect(res.body.refreshToken).toBeDefined();
+
+    accessToken = res.body.accessToken;
+    refreshToken = res.body.refreshToken;
   });
 
   it("gets profile (auth required)", async () => {
     const res = await request(app)
       .get("/partner-app/api/users/profile")
-      .set("Authorization", `Bearer ${token}`);
+      .set("Authorization", `Bearer ${accessToken}`);
 
     expect(res.status).toBe(200);
     expect(res.body.email).toBe(user.email);
@@ -59,7 +63,7 @@ describe("UserController", () => {
   it("updates profile", async () => {
     const res = await request(app)
       .put("/partner-app/api/users/profile")
-      .set("Authorization", `Bearer ${token}`)
+      .set("Authorization", `Bearer ${accessToken}`)
       .send({ firstName: "Updated", lastName: "Name" });
 
     expect(res.status).toBe(200);
@@ -68,6 +72,35 @@ describe("UserController", () => {
 
   it("rejects unauthenticated profile access", async () => {
     const res = await request(app).get("/partner-app/api/users/profile");
+    expect(res.status).toBe(401);
+  });
+
+  it("refreshes access token using refresh token", async () => {
+    const res = await request(app)
+      .post("/partner-app/api/users/refresh")
+      .send({ refreshToken });
+
+    expect(res.status).toBe(200);
+    expect(res.body.accessToken).toBeDefined();
+  });
+
+  it("rejects refresh with invalid token", async () => {
+    const res = await request(app)
+      .post("/partner-app/api/users/refresh")
+      .send({ refreshToken: "totally-invalid-token" });
+
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects refresh after logout", async () => {
+    await request(app)
+      .post("/partner-app/api/users/logout")
+      .send({ refreshToken });
+
+    const res = await request(app)
+      .post("/partner-app/api/users/refresh")
+      .send({ refreshToken });
+
     expect(res.status).toBe(401);
   });
 });

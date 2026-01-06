@@ -1,17 +1,23 @@
+import dotenv from "dotenv";
+import jwt from "jsonwebtoken";
+
 import { UserService, IUserService } from "../user-service";
 import { UserRepository } from "../../repositories/user-repository";
 import { PasswordManagerService } from "../password-manager-service";
 import { BadRequestError } from "../../lib";
-import jwt from "jsonwebtoken";
+import { RefreshTokenRepository } from "../../repositories";
 
 jest.mock("jsonwebtoken", () => ({
   sign: jest.fn(() => "fake-jwt-token"),
 }));
 
+dotenv.config();
+
 describe("UserService", () => {
   let userService: IUserService;
   let userRepo: jest.Mocked<UserRepository>;
   let passwordManager: jest.Mocked<PasswordManagerService>;
+  let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
 
   beforeEach(() => {
     userRepo = {
@@ -26,7 +32,14 @@ describe("UserService", () => {
       compare: jest.fn(),
     } as any;
 
-    userService = new UserService(userRepo, passwordManager);
+    refreshTokenRepo = {
+      createToken: jest.fn(),
+      findByToken: jest.fn(),
+      deleteById: jest.fn(),
+      deleteByToken: jest.fn(),
+    } as any;
+
+    userService = new UserService(userRepo, refreshTokenRepo, passwordManager);
   });
 
   describe("register", () => {
@@ -41,6 +54,7 @@ describe("UserService", () => {
         lastName: "User",
         createdAt: new Date(),
         updatedAt: new Date(),
+        refreshTokens: [],
       });
 
       const result = await userService.register({
@@ -71,25 +85,39 @@ describe("UserService", () => {
   });
 
   describe("authenticate", () => {
-    it("should return a JWT if credentials are correct", async () => {
+    it("should return accessToken and refreshToken if credentials are correct", async () => {
       userRepo.findByEmail.mockResolvedValue({
         id: "1",
         password: "hashed-password",
       } as any);
       passwordManager.compare.mockResolvedValue(true);
+      // Mock refreshTokenRepo.createToken to return a refresh token object
+      refreshTokenRepo.createToken.mockResolvedValue({
+        id: "userid",
+        userId: "1",
+        token: "fake-jwt-token",
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      } as any);
 
       const result = await userService.authenticate(
         "test@example.com",
         "Password123"
       );
 
-      expect(result.token).toBe("fake-jwt-token");
+      expect(result.accessToken).toBe("fake-jwt-token");
+      expect(result.refreshToken).toBe("fake-jwt-token");
       expect(jwt.sign).toHaveBeenCalledWith(
         { userId: "1" },
         process.env.JWT_SECRET!,
         {
           expiresIn: process.env.JWT_EXPIRES_IN,
         }
+      );
+
+      expect(refreshTokenRepo.createToken).toHaveBeenCalledWith(
+        "1",
+        expect.any(String),
+        expect.any(Date)
       );
     });
 
@@ -170,6 +198,66 @@ describe("UserService", () => {
       await expect(
         userService.updateProfile("1", { firstName: "Nope" })
       ).rejects.toThrow(BadRequestError);
+    });
+  });
+
+  describe("token management", () => {
+    describe("generateTokens", () => {
+      it("should generate access and refresh tokens and save refresh token", async () => {
+        const result = await userService.generateTokens("1");
+
+        expect(result.accessToken).toBe("fake-jwt-token");
+        expect(result.refreshToken).toBe("fake-jwt-token");
+
+        expect(refreshTokenRepo.createToken).toHaveBeenCalledWith(
+          "1",
+          "fake-jwt-token",
+          expect.any(Date)
+        );
+      });
+    });
+
+    describe("refreshTokens", () => {
+      it("should rotate refresh token and generate new tokens", async () => {
+        // Mock existing stored token
+        refreshTokenRepo.findByToken.mockResolvedValue({
+          id: "userid",
+          user: { id: "1" },
+          token: "old-token",
+        } as any);
+
+        const spyGenerate = jest.spyOn(userService, "generateTokens");
+        spyGenerate.mockResolvedValue({
+          accessToken: "new-access",
+          refreshToken: "new-refresh",
+        } as any);
+
+        const result = await userService.refreshTokens("old-token");
+
+        expect(refreshTokenRepo.findByToken).toHaveBeenCalledWith("old-token");
+        expect(refreshTokenRepo.deleteById).toHaveBeenCalledWith("userid");
+        expect(spyGenerate).toHaveBeenCalledWith("1");
+        expect(result).toEqual({
+          accessToken: "new-access",
+          refreshToken: "new-refresh",
+        });
+      });
+
+      it("should throw if refresh token is invalid", async () => {
+        refreshTokenRepo.findByToken.mockResolvedValue(null);
+        await expect(
+          userService.refreshTokens("invalid-token")
+        ).rejects.toThrow("Invalid refresh token");
+      });
+    });
+
+    describe("revokeRefreshToken", () => {
+      it("should delete the refresh token", async () => {
+        await userService.revokeRefreshToken("some-token");
+        expect(refreshTokenRepo.deleteByToken).toHaveBeenCalledWith(
+          "some-token"
+        );
+      });
     });
   });
 });

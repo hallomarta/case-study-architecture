@@ -2,9 +2,9 @@ import jwt from "jsonwebtoken";
 import { inject, injectable } from "inversify";
 
 import { User } from "entities";
+import { UserRepository, RefreshTokenRepository } from "../repositories";
 import { PasswordManagerService } from "./password-manager-service";
-import { UserRepository } from "../repositories/user-repository";
-import { BadRequestError, UserDto } from "../lib";
+import { BadRequestError, UnauthorizedError, UserDto } from "../lib";
 import { TYPES } from "../lib";
 
 function toUserDto(user: User): UserDto {
@@ -26,7 +26,10 @@ export interface IUserService {
     lastName: string;
   }): Promise<any>;
 
-  authenticate(email: string, password: string): Promise<{ token: string }>;
+  authenticate(
+    email: string,
+    password: string
+  ): Promise<{ accessToken: string; refreshToken: string }>;
 
   getProfile(userId: string): Promise<any>;
 
@@ -34,12 +37,24 @@ export interface IUserService {
     userId: string,
     data: { firstName?: string; lastName?: string }
   ): Promise<any>;
+
+  generateTokens(
+    userId: string
+  ): Promise<{ accessToken: string; refreshToken: string }>;
+
+  refreshTokens(
+    oldToken: string
+  ): Promise<{ accessToken: string; refreshToken: string }>;
+
+  revokeRefreshToken(token: string): Promise<void>;
 }
 
 @injectable()
 export class UserService implements IUserService {
   constructor(
     @inject(TYPES.UserRepository) private users: UserRepository,
+    @inject(TYPES.RefreshTokenRepository)
+    private refreshTokensRepo: RefreshTokenRepository,
     @inject(TYPES.PasswordManagerService)
     private passwordManager: PasswordManagerService
   ) {}
@@ -72,11 +87,7 @@ export class UserService implements IUserService {
     const valid = await this.passwordManager.compare(user.password, password);
     if (!valid) throw new BadRequestError("Invalid credentials");
 
-    const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET!, {
-      expiresIn: process.env.JWT_EXPIRES_IN,
-    });
-
-    return { token };
+    return this.generateTokens(user.id);
   }
 
   async getProfile(userId: string) {
@@ -94,5 +105,36 @@ export class UserService implements IUserService {
     if (!user) throw new BadRequestError("User not found");
 
     return toUserDto(user);
+  }
+
+  async generateTokens(userId: string) {
+    const accessToken = jwt.sign({ userId }, process.env.JWT_SECRET!, {
+      expiresIn: process.env.JWT_EXPIRES_IN || "24h",
+    });
+
+    const refreshToken = jwt.sign({ userId }, process.env.JWT_REFRESH_SECRET!, {
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+    });
+
+    await this.refreshTokensRepo.createToken(
+      userId,
+      refreshToken,
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    );
+
+    return { accessToken, refreshToken };
+  }
+
+  async refreshTokens(oldToken: string) {
+    const stored = await this.refreshTokensRepo.findByToken(oldToken);
+    if (!stored) throw new UnauthorizedError("Invalid refresh token");
+
+    await this.refreshTokensRepo.deleteById(stored.id); // rotation
+
+    return this.generateTokens(stored.user.id);
+  }
+
+  async revokeRefreshToken(token: string) {
+    await this.refreshTokensRepo.deleteByToken(token);
   }
 }
