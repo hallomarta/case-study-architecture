@@ -1,0 +1,614 @@
+import { UserServiceImpl } from '../user-service';
+import {
+    UserRepository,
+    CreateUserDto,
+} from '../../repositories/user-repository';
+import { PasswordManagerService } from '../password-manager-service';
+import { User } from '../../entities/user';
+import * as jwt from 'jsonwebtoken';
+
+describe('UserService', () => {
+    let userService: UserServiceImpl;
+    let mockUserRepository: jest.Mocked<UserRepository>;
+    let mockPasswordManagerService: jest.Mocked<PasswordManagerService>;
+
+    const mockUser: User = {
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        email: 'test@example.com',
+        password: 'hashedPassword123',
+        firstName: 'John',
+        lastName: 'Doe',
+        createdAt: new Date('2024-01-01'),
+        updatedAt: new Date('2024-01-01'),
+    };
+
+    const validRegisterData = {
+        email: 'newuser@example.com',
+        password: 'ValidPass123',
+        firstName: 'Jane',
+        lastName: 'Smith',
+    };
+
+    beforeEach(() => {
+        // Create mocks
+        mockUserRepository = {
+            findByEmail: jest.fn(),
+            findById: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+        };
+
+        mockPasswordManagerService = {
+            toHash: jest.fn(),
+            compare: jest.fn(),
+        };
+
+        // Create service instance
+        userService = new UserServiceImpl(
+            mockUserRepository,
+            mockPasswordManagerService
+        );
+
+        // Set default environment variables
+        process.env.JWT_SECRET = 'test-secret-key';
+        process.env.JWT_EXPIRES_IN = '24h';
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    describe('register', () => {
+        it('should successfully register a new user', async () => {
+            const hashedPassword = 'hashed:password';
+            const createdUser: User = {
+                ...mockUser,
+                ...validRegisterData,
+                password: hashedPassword,
+            };
+
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+            mockPasswordManagerService.toHash.mockResolvedValue(hashedPassword);
+            mockUserRepository.create.mockResolvedValue(createdUser);
+
+            const result = await userService.register(validRegisterData);
+
+            expect(result).toEqual({
+                id: createdUser.id,
+                email: createdUser.email,
+                firstName: createdUser.firstName,
+                lastName: createdUser.lastName,
+                createdAt: createdUser.createdAt,
+                updatedAt: createdUser.updatedAt,
+            });
+            expect(result).not.toHaveProperty('password');
+            expect(mockUserRepository.findByEmail).toHaveBeenCalledWith(
+                validRegisterData.email.toLowerCase()
+            );
+            expect(mockPasswordManagerService.toHash).toHaveBeenCalledWith(
+                validRegisterData.password
+            );
+            expect(mockUserRepository.create).toHaveBeenCalledWith({
+                email: validRegisterData.email.toLowerCase(),
+                password: hashedPassword,
+                firstName: validRegisterData.firstName,
+                lastName: validRegisterData.lastName,
+            });
+        });
+
+        it('should trim and lowercase email during registration', async () => {
+            const hashedPassword = 'hashed:password';
+            const createdUser: User = {
+                ...mockUser,
+                email: 'test@example.com',
+                password: hashedPassword,
+            };
+
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+            mockPasswordManagerService.toHash.mockResolvedValue(hashedPassword);
+            mockUserRepository.create.mockResolvedValue(createdUser);
+
+            await userService.register({
+                ...validRegisterData,
+                email: '  TEST@EXAMPLE.COM  ',
+            });
+
+            expect(mockUserRepository.findByEmail).toHaveBeenCalledWith(
+                'test@example.com'
+            );
+            expect(mockUserRepository.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    email: 'test@example.com',
+                })
+            );
+        });
+
+        it('should throw ValidationError when email is missing', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    email: '',
+                })
+            ).rejects.toThrow('Email is required');
+        });
+
+        it('should throw ValidationError when email is only whitespace', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    email: '   ',
+                })
+            ).rejects.toThrow('Email is required');
+        });
+
+        it('should throw ValidationError when password is missing', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    password: '',
+                })
+            ).rejects.toThrow('Password is required');
+        });
+
+        it('should throw ValidationError when firstName is missing', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    firstName: '',
+                })
+            ).rejects.toThrow('First name is required');
+        });
+
+        it('should throw ValidationError when lastName is missing', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    lastName: '',
+                })
+            ).rejects.toThrow('Last name is required');
+        });
+
+        it('should throw ValidationError when email format is invalid', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    email: 'invalid-email',
+                })
+            ).rejects.toThrow('Invalid email format');
+        });
+
+        it('should throw ValidationError when password is too short', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    password: 'Short1',
+                })
+            ).rejects.toThrow(
+                'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number'
+            );
+        });
+
+        it('should throw ValidationError when password lacks uppercase', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    password: 'lowercase123',
+                })
+            ).rejects.toThrow(
+                'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number'
+            );
+        });
+
+        it('should throw ValidationError when password lacks lowercase', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    password: 'UPPERCASE123',
+                })
+            ).rejects.toThrow(
+                'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number'
+            );
+        });
+
+        it('should throw ValidationError when password lacks number', async () => {
+            await expect(
+                userService.register({
+                    ...validRegisterData,
+                    password: 'NoNumberHere',
+                })
+            ).rejects.toThrow(
+                'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number'
+            );
+        });
+
+        it('should throw ConflictError when email already exists', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+
+            await expect(userService.register(validRegisterData)).rejects.toThrow(
+                `User with email ${validRegisterData.email} already exists`
+            );
+            expect(mockPasswordManagerService.toHash).not.toHaveBeenCalled();
+            expect(mockUserRepository.create).not.toHaveBeenCalled();
+        });
+
+        it('should trim firstName and lastName during registration', async () => {
+            const hashedPassword = 'hashed:password';
+            const createdUser: User = {
+                ...mockUser,
+                password: hashedPassword,
+            };
+
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+            mockPasswordManagerService.toHash.mockResolvedValue(hashedPassword);
+            mockUserRepository.create.mockResolvedValue(createdUser);
+
+            await userService.register({
+                ...validRegisterData,
+                firstName: '  Jane  ',
+                lastName: '  Smith  ',
+            });
+
+            expect(mockUserRepository.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    firstName: 'Jane',
+                    lastName: 'Smith',
+                })
+            );
+        });
+    });
+
+    describe('authenticate', () => {
+        const email = 'test@example.com';
+        const password = 'ValidPass123';
+        const hashedPassword = 'hashed:password';
+
+        beforeEach(() => {
+            mockUser.password = hashedPassword;
+        });
+
+        it('should successfully authenticate and return JWT token', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManagerService.compare.mockResolvedValue(true);
+
+            const token = await userService.authenticate(email, password);
+
+            expect(token).toBeDefined();
+            expect(typeof token).toBe('string');
+
+            // Verify JWT payload
+            const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
+                userId: string;
+                email: string;
+            };
+            expect(decoded.userId).toBe(mockUser.id);
+            expect(decoded.email).toBe(mockUser.email);
+            expect(decoded).not.toHaveProperty('password');
+
+            expect(mockUserRepository.findByEmail).toHaveBeenCalledWith(
+                email.toLowerCase()
+            );
+            expect(mockPasswordManagerService.compare).toHaveBeenCalledWith(
+                hashedPassword,
+                password
+            );
+        });
+
+        it('should trim and lowercase email during authentication', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManagerService.compare.mockResolvedValue(true);
+
+            await userService.authenticate('  TEST@EXAMPLE.COM  ', password);
+
+            expect(mockUserRepository.findByEmail).toHaveBeenCalledWith(
+                'test@example.com'
+            );
+        });
+
+        it('should throw ValidationError when email is missing', async () => {
+            await expect(
+                userService.authenticate('', password)
+            ).rejects.toThrow('Email is required');
+        });
+
+        it('should throw ValidationError when email is only whitespace', async () => {
+            await expect(
+                userService.authenticate('   ', password)
+            ).rejects.toThrow('Email is required');
+        });
+
+        it('should throw ValidationError when password is missing', async () => {
+            await expect(
+                userService.authenticate(email, '')
+            ).rejects.toThrow('Password is required');
+        });
+
+        it('should throw UnauthorizedError when user is not found', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+            mockPasswordManagerService.compare.mockResolvedValue(false);
+
+            await expect(
+                userService.authenticate(email, password)
+            ).rejects.toThrow('Invalid credentials');
+
+            // Should still call compare with dummy hash to prevent timing attacks
+            expect(mockPasswordManagerService.compare).toHaveBeenCalled();
+        });
+
+        it('should throw UnauthorizedError when password is incorrect', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManagerService.compare.mockResolvedValue(false);
+
+            await expect(
+                userService.authenticate(email, 'wrongpassword')
+            ).rejects.toThrow('Invalid credentials');
+        });
+
+        it('should use custom JWT_EXPIRES_IN from environment', async () => {
+            process.env.JWT_EXPIRES_IN = '1h';
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManagerService.compare.mockResolvedValue(true);
+
+            const token = await userService.authenticate(email, password);
+
+            const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
+                exp: number;
+            };
+            expect(decoded.exp).toBeDefined();
+        });
+
+        it('should default to 24h when JWT_EXPIRES_IN is not set', async () => {
+            delete process.env.JWT_EXPIRES_IN;
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManagerService.compare.mockResolvedValue(true);
+
+            const token = await userService.authenticate(email, password);
+
+            expect(token).toBeDefined();
+            // Restore for other tests
+            process.env.JWT_EXPIRES_IN = '24h';
+        });
+
+        it('should throw Error when JWT_SECRET is not set', async () => {
+            delete process.env.JWT_SECRET;
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManagerService.compare.mockResolvedValue(true);
+
+            await expect(
+                userService.authenticate(email, password)
+            ).rejects.toThrow('JWT_SECRET environment variable is not set');
+
+            // Restore for other tests
+            process.env.JWT_SECRET = 'test-secret-key';
+        });
+
+        it('should prevent timing attacks by performing comparison even when user not found', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+            mockPasswordManagerService.compare.mockResolvedValue(false);
+
+            await expect(
+                userService.authenticate(email, password)
+            ).rejects.toThrow('Invalid credentials');
+
+            // Verify compare was called (with dummy hash)
+            expect(mockPasswordManagerService.compare).toHaveBeenCalled();
+        });
+    });
+
+    describe('getProfile', () => {
+        it('should successfully get user profile', async () => {
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+
+            const result = await userService.getProfile(mockUser.id);
+
+            expect(result).toEqual({
+                id: mockUser.id,
+                email: mockUser.email,
+                firstName: mockUser.firstName,
+                lastName: mockUser.lastName,
+                createdAt: mockUser.createdAt,
+                updatedAt: mockUser.updatedAt,
+            });
+            expect(result).not.toHaveProperty('password');
+            expect(mockUserRepository.findById).toHaveBeenCalledWith(
+                mockUser.id
+            );
+        });
+
+        it('should trim userId', async () => {
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+
+            await userService.getProfile(`  ${mockUser.id}  `);
+
+            expect(mockUserRepository.findById).toHaveBeenCalledWith(
+                mockUser.id
+            );
+        });
+
+        it('should throw ValidationError when userId is missing', async () => {
+            await expect(userService.getProfile('')).rejects.toThrow(
+                'User ID is required'
+            );
+        });
+
+        it('should throw ValidationError when userId is only whitespace', async () => {
+            await expect(userService.getProfile('   ')).rejects.toThrow(
+                'User ID is required'
+            );
+        });
+
+        it('should throw NotFoundError when user is not found', async () => {
+            mockUserRepository.findById.mockResolvedValue(null);
+
+            await expect(
+                userService.getProfile('non-existent-id')
+            ).rejects.toThrow('User with id non-existent-id not found');
+        });
+    });
+
+    describe('updateProfile', () => {
+        const updateData = {
+            firstName: 'UpdatedFirstName',
+            lastName: 'UpdatedLastName',
+        };
+
+        it('should successfully update user profile with both fields', async () => {
+            const updatedUser: User = {
+                ...mockUser,
+                ...updateData,
+            };
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue(updatedUser);
+
+            const result = await userService.updateProfile(
+                mockUser.id,
+                updateData
+            );
+
+            expect(result).toEqual({
+                id: updatedUser.id,
+                email: updatedUser.email,
+                firstName: updatedUser.firstName,
+                lastName: updatedUser.lastName,
+                createdAt: updatedUser.createdAt,
+                updatedAt: updatedUser.updatedAt,
+            });
+            expect(result).not.toHaveProperty('password');
+            expect(mockUserRepository.findById).toHaveBeenCalledWith(
+                mockUser.id
+            );
+            expect(mockUserRepository.update).toHaveBeenCalledWith(
+                mockUser.id,
+                updateData
+            );
+        });
+
+        it('should successfully update only firstName', async () => {
+            const updatedUser: User = {
+                ...mockUser,
+                firstName: 'UpdatedFirstName',
+            };
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue(updatedUser);
+
+            const result = await userService.updateProfile(mockUser.id, {
+                firstName: 'UpdatedFirstName',
+            });
+
+            expect(result.firstName).toBe('UpdatedFirstName');
+            expect(result.lastName).toBe(mockUser.lastName);
+        });
+
+        it('should successfully update only lastName', async () => {
+            const updatedUser: User = {
+                ...mockUser,
+                lastName: 'UpdatedLastName',
+            };
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue(updatedUser);
+
+            const result = await userService.updateProfile(mockUser.id, {
+                lastName: 'UpdatedLastName',
+            });
+
+            expect(result.firstName).toBe(mockUser.firstName);
+            expect(result.lastName).toBe('UpdatedLastName');
+        });
+
+        it('should trim userId and field values', async () => {
+            const updatedUser: User = {
+                ...mockUser,
+                firstName: 'Updated',
+            };
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue(updatedUser);
+
+            await userService.updateProfile(`  ${mockUser.id}  `, {
+                firstName: '  Updated  ',
+            });
+
+            expect(mockUserRepository.findById).toHaveBeenCalledWith(
+                mockUser.id
+            );
+            expect(mockUserRepository.update).toHaveBeenCalledWith(
+                mockUser.id,
+                { firstName: 'Updated' }
+            );
+        });
+
+        it('should throw ValidationError when userId is missing', async () => {
+            await expect(
+                userService.updateProfile('', updateData)
+            ).rejects.toThrow('User ID is required');
+        });
+
+        it('should throw ValidationError when userId is only whitespace', async () => {
+            await expect(
+                userService.updateProfile('   ', updateData)
+            ).rejects.toThrow('User ID is required');
+        });
+
+        it('should throw ValidationError when both fields are missing', async () => {
+            await expect(
+                userService.updateProfile(mockUser.id, {})
+            ).rejects.toThrow(
+                'At least one field (firstName or lastName) must be provided'
+            );
+        });
+
+        it('should throw ValidationError when both fields are empty strings', async () => {
+            await expect(
+                userService.updateProfile(mockUser.id, {
+                    firstName: '',
+                    lastName: '',
+                })
+            ).rejects.toThrow(
+                'At least one field (firstName or lastName) must be provided'
+            );
+        });
+
+        it('should throw ValidationError when both fields are only whitespace', async () => {
+            await expect(
+                userService.updateProfile(mockUser.id, {
+                    firstName: '   ',
+                    lastName: '   ',
+                })
+            ).rejects.toThrow(
+                'At least one field (firstName or lastName) must be provided'
+            );
+        });
+
+        it('should throw NotFoundError when user is not found', async () => {
+            mockUserRepository.findById.mockResolvedValue(null);
+
+            await expect(
+                userService.updateProfile('non-existent-id', updateData)
+            ).rejects.toThrow('User with id non-existent-id not found');
+
+            expect(mockUserRepository.update).not.toHaveBeenCalled();
+        });
+
+        it('should ignore empty string fields and only update provided fields', async () => {
+            const updatedUser: User = {
+                ...mockUser,
+                firstName: 'UpdatedFirstName',
+            };
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue(updatedUser);
+
+            await userService.updateProfile(mockUser.id, {
+                firstName: 'UpdatedFirstName',
+                lastName: '',
+            });
+
+            expect(mockUserRepository.update).toHaveBeenCalledWith(
+                mockUser.id,
+                { firstName: 'UpdatedFirstName' }
+            );
+        });
+    });
+});
