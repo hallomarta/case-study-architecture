@@ -199,10 +199,10 @@ Your submission will be evaluated based on:
 
 These are optional but will be considered favorably:
 
-- [ ] Implement refresh token mechanism
-- [ ] Add rate limiting for login attempts
-- [ ] Implement password reset flow (endpoint structure only)
-- [ ] Add request validation using class-validator
+- [X] Implement refresh token mechanism
+- [X] Add rate limiting for login attempts
+- [X] Implement password reset flow (endpoint structure only)
+- [X] Add request validation using class-validator
 - [ ] Docker Compose setup for local development
 - [ ] API documentation with Swagger/OpenAPI
 

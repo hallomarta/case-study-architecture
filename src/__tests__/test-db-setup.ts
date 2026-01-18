@@ -2,6 +2,7 @@ import { DataSource } from "typeorm";
 import { User } from "../entities/user";
 import { RefreshToken } from "../entities/refresh-token";
 import { LoginAttempt } from "../entities/login-attempt";
+import { PasswordResetToken } from "../entities/password-reset-token";
 import { getEnvVar } from "../common/types";
 
 /**
@@ -17,7 +18,7 @@ export async function getTestDataSource(): Promise<DataSource> {
     username: getEnvVar("DATABASE_USER") || "postgres",
     password: password !== undefined ? password : "postgres", // Default password for tests
     database: getEnvVar("DATABASE_NAME") || "case_study_db_test",
-    entities: [User, RefreshToken, LoginAttempt],
+    entities: [User, RefreshToken, LoginAttempt, PasswordResetToken],
     synchronize: true, // Auto-create tables for tests
     dropSchema: false, // Don't drop schema, we'll clean manually
     logging: false, // Disable logging in tests
@@ -36,6 +37,7 @@ export async function getTestDataSource(): Promise<DataSource> {
  */
 export async function cleanDatabase(dataSource: DataSource): Promise<void> {
   // Delete in order to respect foreign key constraints
+  await dataSource.getRepository(PasswordResetToken).delete({});
   await dataSource.getRepository(RefreshToken).delete({});
   await dataSource.getRepository(LoginAttempt).delete({});
   await dataSource.getRepository(User).delete({});

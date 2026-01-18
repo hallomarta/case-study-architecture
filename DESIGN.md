@@ -190,6 +190,339 @@
 
 **Test Database Setup**: `test-db-setup.ts` provides `getTestDataSource()`, `cleanDatabase()`, `closeDatabase()` utilities
 
+## Service Layer Details
+
+### UserService (`src/services/user/`)
+
+**Purpose**: Core business logic for user management, authentication, and authorization.
+
+**Interface**: `UserService` defines 7 methods:
+- `register(userData: RegisterUserDto): Promise<PublicUserDto>` - User registration
+- `authenticate(email: string, password: string): Promise<TokenResponseDto>` - User login
+- `refreshToken(refreshToken: string): Promise<TokenResponseDto>` - Refresh access token
+- `getProfile(userId: string): Promise<PublicUserDto>` - Get user profile
+- `updateProfile(userId: string, data: UpdateProfileDto): Promise<PublicUserDto>` - Update user profile
+- `requestPasswordReset(email: string): Promise<void>` - Request password reset token
+- `resetPassword(token: string, newPassword: string): Promise<void>` - Reset password with token
+
+**Implementation**: `UserServiceImpl`
+- **Dependencies**: `UserRepository`, `PasswordManagerService`, `RefreshTokenRepository`, `RateLimitService`, `PasswordResetTokenRepository`
+- **Responsibilities**:
+  - Email and password validation using `EmailValidator` and `PasswordValidator`
+  - Password hashing via `PasswordManagerService`
+  - JWT token generation (access and refresh tokens)
+  - Rate limiting integration for login attempts
+  - User enumeration prevention in password reset flow
+  - Input sanitization (trimming, normalization)
+- **Security Features**:
+  - Timing attack prevention in authentication (dummy password comparison for non-existent users)
+  - Email normalization (lowercase) for consistency
+  - Password policy enforcement
+  - Token expiry validation
+  - One-time use tokens for password reset
+- **Error Handling**: Throws domain-specific errors (`ValidationError`, `ConflictError`, `UnauthorizedError`, `NotFoundError`)
+
+### PasswordManagerService (`src/services/password-manager/`)
+
+**Purpose**: Secure password hashing and verification.
+
+**Interface**: `PasswordManagerService` defines 2 methods:
+- `toHash(password: string): Promise<string>` - Hash a password with random salt
+- `compare(storedPassword: string, suppliedPassword: string): Promise<boolean>` - Compare password with hash
+
+**Implementation**: `PasswordManagerServiceImpl`
+- **Algorithm**: scrypt (Node.js crypto module)
+- **Configuration**:
+  - Salt length: 32 bytes (64 hex characters)
+  - Key length: 64 bytes (128 hex characters)
+  - Cost parameter: Default scrypt parameters
+- **Storage Format**: `{salt}:{hash}` (hex-encoded, colon-separated)
+- **Security Features**:
+  - Random salt generation per password
+  - Timing-safe comparison using `crypto.timingSafeEqual()`
+  - Proper error handling for invalid hash formats
+- **Usage**: Used for password hashing, refresh token hashing, and password reset token hashing
+
+### RateLimitService (`src/services/rate-limit/`)
+
+**Purpose**: Protect against brute force attacks on login endpoint.
+
+**Interface**: `RateLimitService` defines 3 methods:
+- `checkRateLimit(identifier: string): Promise<void>` - Check if identifier is rate limited
+- `recordFailedAttempt(identifier: string): Promise<void>` - Record failed login attempt
+- `recordSuccessfulAttempt(identifier: string): Promise<void>` - Reset rate limit on success
+
+**Implementation**: `RateLimitServiceImpl`
+- **Dependencies**: `LoginAttemptRepository`
+- **Algorithm**: Sliding window with configurable limits
+- **Configuration** (via environment variables):
+  - `RATE_LIMIT_MAX_ATTEMPTS`: Maximum failed attempts (default: 5)
+  - `RATE_LIMIT_WINDOW_MS`: Time window in milliseconds (default: 900000 = 15 minutes)
+  - `RATE_LIMIT_BLOCK_DURATION_MS`: Block duration in milliseconds (default: 3600000 = 1 hour)
+- **Behavior**:
+  - Tracks attempts per email address (not IP, prevents VPN/proxy workarounds)
+  - Sliding window resets when window expires
+  - Successful login immediately resets counter (good UX)
+  - Throws `TooManyRequestsError` with `retryAfter` when blocked
+- **Security**: Prevents both brute force attacks and user enumeration
+
+## Repository Layer Details
+
+### UserRepository (`src/repositories/user/`)
+
+**Purpose**: Data access layer for user entities.
+
+**Interface**: `UserRepository` defines 4 methods:
+- `findByEmail(email: string): Promise<User | null>` - Find user by email
+- `findById(id: string): Promise<User | null>` - Find user by ID
+- `create(userData: CreateUserDto): Promise<User>` - Create new user
+- `update(id: string, userData: UpdateUserDto): Promise<User>` - Update user
+
+**Implementation**: `UserRepositoryImpl`
+- **Dependencies**: TypeORM `DataSource` (injected as `TYPES.DB`)
+- **Entity**: `User` (table: `users`)
+- **Features**:
+  - Email uniqueness enforced at database level (unique constraint)
+  - Handles unique constraint violations and converts to errors
+  - Returns null for not found (service layer handles NotFoundError)
+  - Uses TypeORM parameterized queries (SQL injection protection)
+
+### RefreshTokenRepository (`src/repositories/refresh-token/`)
+
+**Purpose**: Data access for refresh token storage and management.
+
+**Interface**: `RefreshTokenRepository` defines methods for:
+- Finding tokens by user ID
+- Creating new tokens
+- Deleting tokens (by ID or by user ID)
+- Cleaning up expired tokens
+
+**Implementation**: `RefreshTokenRepositoryImpl`
+- **Dependencies**: TypeORM `DataSource`
+- **Entity**: `RefreshToken` (table: `refresh_tokens`)
+- **Features**:
+  - Stores hashed tokens (not plaintext)
+  - Index on `userId` for efficient lookups
+  - Cascade delete when user is deleted
+  - Expiry tracking via `expiresAt` timestamp
+- **Security**: Tokens stored as hashes prevent database compromise from exposing valid tokens
+
+### LoginAttemptRepository (`src/repositories/login-attempt/`)
+
+**Purpose**: Data access for rate limiting tracking.
+
+**Interface**: `LoginAttemptRepository` defines methods for:
+- Finding attempts by identifier (email)
+- Creating or updating attempt records
+- Resetting attempts
+- Deleting expired blocks
+
+**Implementation**: `LoginAttemptRepositoryImpl`
+- **Dependencies**: TypeORM `DataSource`
+- **Entity**: `LoginAttempt` (table: `login_attempts`)
+- **Features**:
+  - Index on `identifier` for efficient lookups
+  - Tracks attempt count and `blockedUntil` timestamp
+  - Supports sliding window algorithm
+  - Automatic cleanup of expired blocks
+
+### PasswordResetTokenRepository (`src/repositories/password-reset-token/`)
+
+**Purpose**: Data access for password reset token storage.
+
+**Interface**: `PasswordResetTokenRepository` defines methods for:
+- Finding tokens by user ID
+- Creating new tokens
+- Marking tokens as used
+- Deleting tokens (by ID or by user ID)
+- Cleaning up expired tokens
+
+**Implementation**: `PasswordResetTokenRepositoryImpl`
+- **Dependencies**: TypeORM `DataSource`
+- **Entity**: `PasswordResetToken` (table: `password_reset_tokens`)
+- **Features**:
+  - Stores hashed tokens (not plaintext)
+  - Index on `userId` for efficient lookups
+  - Tracks `expiresAt` and `usedAt` timestamps
+  - Cascade delete when user is deleted
+- **Security**: One-time use tokens, hashed storage, automatic expiry
+
+## Task Breakdown with Implementation Details
+
+### Task 1: User Entity
+**File**: `src/entities/user.ts`
+- **Fields**: `id` (UUID), `email` (unique), `password` (hashed), `firstName`, `lastName`, `createdAt`, `updatedAt`
+- **Decorators**: TypeORM decorators for entity mapping
+- **Relations**: Referenced by `RefreshToken` and `PasswordResetToken` entities
+
+### Task 2: Password Manager Service
+**Files**: 
+- `src/services/password-manager/password-manager-service.interface.ts`
+- `src/services/password-manager/password-manager-service.impl.ts`
+- **Implementation**: Uses Node.js `crypto.scrypt` with promisify
+- **Security**: Random salt, timing-safe comparison, proper error handling
+- **Testing**: Unit tests cover hashing, comparison, and edge cases
+
+### Task 3: User Repository
+**Files**:
+- `src/repositories/user/user-repository.interface.ts`
+- `src/repositories/user/user-repository.impl.ts`
+- **Implementation**: TypeORM repository pattern
+- **Error Handling**: Converts database errors to domain errors
+- **Testing**: Unit tests with mocked TypeORM, integration tests with real database
+
+### Task 4: User Service
+**Files**:
+- `src/services/user/user-service.interface.ts`
+- `src/services/user/user-service.impl.ts`
+- **Implementation**: Orchestrates repositories and services
+- **Features**: Registration, authentication, token refresh, profile management, password reset
+- **Security**: Input validation, password hashing, JWT generation, rate limiting
+- **Testing**: Comprehensive unit tests with mocked dependencies
+
+### Task 5: User Controller
+**File**: `src/controllers/user-controller.ts`
+- **Endpoints**:
+  - `POST /users/register` - Register new user
+  - `POST /users/login` - Authenticate and get tokens
+  - `POST /users/refresh` - Refresh access token
+  - `GET /users/profile` - Get user profile (protected)
+  - `PUT /users/profile` - Update user profile (protected)
+  - `POST /users/password-reset/request` - Request password reset
+  - `POST /users/password-reset/reset` - Reset password
+- **Middleware**: `validateRequest`, `requireAuth`, `rateLimitLogin`
+- **Error Handling**: Maps service errors to HTTP status codes
+- **Testing**: Unit tests with mocked service, integration tests with real database
+
+### Task 6: Authentication Middleware
+**File**: `src/lib/middlewares/auth.ts`
+- **Function**: `requireAuth` middleware
+- **Behavior**: Validates JWT from `Authorization: Bearer <token>` header
+- **Security**: Explicit algorithm specification (HS256), payload validation
+- **Request Extension**: Attaches `req.user = { id, email }` to authenticated requests
+- **Testing**: Unit tests for various token scenarios
+
+## Data Flow Diagrams
+
+### User Registration Flow
+```
+Client → Controller (validateRequest) → UserService.register()
+  → EmailValidator.validate()
+  → PasswordValidator.validate()
+  → UserRepository.findByEmail() (check uniqueness)
+  → PasswordManagerService.toHash()
+  → UserRepository.create()
+  → Return PublicUserDto
+```
+
+### User Authentication Flow
+```
+Client → Controller (validateRequest, rateLimitLogin) → UserService.authenticate()
+  → RateLimitService.checkRateLimit()
+  → UserRepository.findByEmail()
+  → PasswordManagerService.compare() (with timing attack prevention)
+  → RateLimitService.recordFailedAttempt() or recordSuccessfulAttempt()
+  → JWT token generation (access + refresh)
+  → RefreshTokenRepository.deleteByUserId() (revoke old tokens)
+  → PasswordManagerService.toHash() (hash refresh token)
+  → RefreshTokenRepository.create()
+  → Return TokenResponseDto
+```
+
+### Token Refresh Flow
+```
+Client → Controller (validateRequest) → UserService.refreshToken()
+  → JWT verify (refresh token)
+  → RefreshTokenRepository.findByUserId()
+  → Check expiry and usage
+  → PasswordManagerService.compare() (verify token hash)
+  → UserRepository.findById()
+  → Generate new access token
+  → Return TokenResponseDto (same refresh token)
+```
+
+### Password Reset Flow
+```
+Request: Client → Controller → UserService.requestPasswordReset()
+  → EmailValidator.validate()
+  → UserRepository.findByEmail() (silent if not found - enumeration prevention)
+  → PasswordResetTokenRepository.deleteByUserId() (invalidate old tokens)
+  → Generate JWT reset token
+  → PasswordManagerService.toHash() (hash token)
+  → PasswordResetTokenRepository.create()
+  → Return success (always)
+
+Reset: Client → Controller → UserService.resetPassword()
+  → PasswordValidator.validate()
+  → JWT verify (reset token)
+  → PasswordResetTokenRepository.findByUserId()
+  → Check expiry and usage
+  → PasswordManagerService.compare() (verify token hash)
+  → PasswordManagerService.toHash() (hash new password)
+  → UserRepository.update()
+  → PasswordResetTokenRepository.markAsUsed()
+  → PasswordResetTokenRepository.deleteByUserId()
+  → Return success
+```
+
+## Security Considerations by Feature
+
+### User Registration
+- **Email Validation**: Format validation prevents invalid emails
+- **Password Policy**: Enforced at both DTO and service layer
+- **Uniqueness Check**: Database-level unique constraint + application-level check
+- **Password Hashing**: Secure scrypt hashing before storage
+- **Input Sanitization**: Trimming and normalization
+
+### User Authentication
+- **Rate Limiting**: Prevents brute force attacks
+- **Timing Attack Prevention**: Dummy password comparison for non-existent users
+- **Token Security**: Separate secrets, explicit algorithms, proper expiry
+- **Refresh Token Security**: Hashed storage, database validation, revocation
+
+### Profile Management
+- **Authentication Required**: Protected by `requireAuth` middleware
+- **Input Validation**: Length constraints, optional fields handled properly
+- **Authorization**: Users can only update their own profile (via userId from token)
+
+### Password Reset
+- **User Enumeration Prevention**: Always returns success
+- **Token Security**: Hashed storage, one-time use, short expiry
+- **Token Validation**: Multiple layers (JWT, database, expiry, usage)
+- **Password Policy**: New password must meet requirements
+
+## Testing Strategy Details
+
+### Unit Test Coverage
+- **Services**: All service methods tested with mocked dependencies
+- **Repositories**: All repository methods tested with mocked TypeORM
+- **Middlewares**: All middleware functions tested with mocked requests
+- **Validators**: All validation logic tested
+- **Error Handling**: All error scenarios tested
+
+### Integration Test Coverage
+- **End-to-End Flows**: Full HTTP request/response cycles
+- **Database Operations**: Real database interactions
+- **Error Scenarios**: Validation errors, authentication failures, etc.
+- **Edge Cases**: Boundary conditions, concurrent operations
+
+### Test Utilities
+- **test-db-setup.ts**: Provides database setup/teardown utilities
+- **Mock Factories**: Consistent mock data generation
+- **Helper Functions**: Reusable test utilities
+
 ## Implementation Methodology
 
 Tasks are broken up into manageable pieces, each run through plan mode for verification. After implementation, results are checked and verified again with AI assistance to ensure correctness and completeness.
+
+## Dependency Injection Configuration
+
+**File**: `inversify.config.ts`
+- **Container**: Inversify container for dependency management
+- **Bindings**: All services and repositories bound to their interfaces
+- **DataSource**: Initialized in `src/index.ts` and bound to `TYPES.DB`
+
+**File**: `src/index.ts`
+- **Initialization**: Database connection initialized before server starts
+- **Error Handling**: Proper error handling and process exit on failure
+- **Server Setup**: InversifyExpressServer configured with error handler middleware
