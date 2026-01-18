@@ -7,6 +7,7 @@ import { json } from 'body-parser';
 import { Express } from 'express';
 // Import controller file to register it with inversify-express-utils decorators
 import '../user-controller';
+import { errorHandler } from '../../lib/middlewares/error-handler';
 import {
     UserService,
     RegisterUserDto,
@@ -62,6 +63,10 @@ describe('UserController', () => {
         });
         server.setConfig(app => {
             app.use(json());
+        });
+
+        server.setErrorConfig(app => {
+            app.use(errorHandler);
         });
 
         app = server.build();
@@ -248,7 +253,10 @@ describe('UserController', () => {
                 .expect(401);
 
             expect(response.body).toEqual({
-                error: 'Authorization token required',
+                error: {
+                    message: 'Authorization token required',
+                    code: 'UnauthorizedError',
+                },
             });
             expect(mockUserService.getProfile).not.toHaveBeenCalled();
         });
@@ -260,7 +268,10 @@ describe('UserController', () => {
                 .expect(401);
 
             expect(response.body).toEqual({
-                error: 'Authorization token required',
+                error: {
+                    message: 'Authorization token required',
+                    code: 'UnauthorizedError',
+                },
             });
         });
 
@@ -286,7 +297,12 @@ describe('UserController', () => {
                 .set('Authorization', `Bearer ${expiredToken}`)
                 .expect(401);
 
-            expect(response.body).toEqual({ error: 'Token expired' });
+            expect(response.body).toEqual({
+                error: {
+                    message: 'Token expired',
+                    code: 'UnauthorizedError',
+                },
+            });
         });
 
         it('should return 400 for validation errors', async () => {
@@ -422,7 +438,10 @@ describe('UserController', () => {
                 .expect(401);
 
             expect(response.body).toEqual({
-                error: 'Authorization token required',
+                error: {
+                    message: 'Authorization token required',
+                    code: 'UnauthorizedError',
+                },
             });
             expect(mockUserService.updateProfile).not.toHaveBeenCalled();
         });

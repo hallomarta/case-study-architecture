@@ -1,6 +1,5 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response } from 'express';
 import { inject } from 'inversify';
-import * as jwt from 'jsonwebtoken';
 import {
     controller,
     httpPost,
@@ -19,71 +18,7 @@ import {
     UnauthorizedError,
     NotFoundError,
 } from '../services/user-service';
-
-// Extend Express Request to include user info from JWT
-interface AuthRequest extends Request {
-    user?: {
-        userId: string;
-        email: string;
-    };
-}
-
-/**
- * JWT Authentication Middleware
- * Validates JWT token from Authorization header and attaches user info to request
- */
-const requireAuth = (
-    req: AuthRequest,
-    res: Response,
-    next: NextFunction
-): void => {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        res.status(401).json({ error: 'Authorization token required' });
-        return;
-    }
-
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
-
-    if (!token) {
-        res.status(401).json({ error: 'Authorization token required' });
-        return;
-    }
-
-    const jwtSecret = process.env.JWT_SECRET;
-    if (!jwtSecret) {
-        res.status(500).json({
-            error: 'JWT_SECRET environment variable is not set',
-        });
-        return;
-    }
-
-    try {
-        const decoded = jwt.verify(token, jwtSecret) as {
-            userId: string;
-            email: string;
-        };
-
-        // Attach user info to request
-        req.user = {
-            userId: decoded.userId,
-            email: decoded.email,
-        };
-
-        next();
-    } catch (error) {
-        if (error instanceof jwt.TokenExpiredError) {
-            res.status(401).json({ error: 'Token expired' });
-            return;
-        }
-        if (error instanceof jwt.JsonWebTokenError) {
-            res.status(401).json({ error: 'Invalid token' });
-            return;
-        }
-        res.status(401).json({ error: 'Authentication failed' });
-    }
-};
+import { requireAuth, AuthRequest } from '../lib/middlewares/auth';
 
 @controller('/users')
 export class UserController extends BaseController {
@@ -157,9 +92,7 @@ export class UserController extends BaseController {
     ): Promise<void> {
         try {
             // req.user is guaranteed to exist by requireAuth middleware
-            const profile = await this.userService.getProfile(
-                req.user!.userId
-            );
+            const profile = await this.userService.getProfile(req.user.id);
             res.status(200).json(profile);
         } catch (error: any) {
             if (error instanceof ValidationError) {
@@ -187,7 +120,7 @@ export class UserController extends BaseController {
             // req.user is guaranteed to exist by requireAuth middleware
             const updateData: UpdateProfileDto = req.body;
             const updatedProfile = await this.userService.updateProfile(
-                req.user!.userId,
+                req.user.id,
                 updateData
             );
             res.status(200).json(updatedProfile);

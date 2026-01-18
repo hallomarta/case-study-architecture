@@ -11,6 +11,7 @@ import { InversifyExpressServer } from 'inversify-express-utils';
 import { diContainer } from '../inversify.config';
 // import { TYPES } from './lib';
 // import { exampleEventHandler } from './events/handlers';
+import { errorHandler } from './lib/middlewares/error-handler';
 
 dotenv.config();
 
@@ -40,6 +41,10 @@ dotenv.config();
         });
         app.setConfig(app => {
             app.use(json());
+        });
+
+        app.setErrorConfig(app => {
+            app.use(errorHandler);
         });
 
         const server = app.build();
