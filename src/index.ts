@@ -4,6 +4,7 @@ import "reflect-metadata";
 import dotenv from "dotenv";
 import { InversifyExpressServer } from "inversify-express-utils";
 import { DataSource } from "typeorm";
+import swaggerUi from "swagger-ui-express";
 
 import { diContainer } from "../inversify.config";
 import { errorHandler } from "./lib/middlewares/error-handler";
@@ -12,6 +13,7 @@ import { User } from "./entities/user";
 import { RefreshToken } from "./entities/refresh-token";
 import { LoginAttempt } from "./entities/login-attempt";
 import { PasswordResetToken } from "./entities/password-reset-token";
+import { swaggerSpec } from "./lib/swagger";
 import "./controllers/user-controller"; // Import controllers so they get registered
 
 dotenv.config();
@@ -59,6 +61,14 @@ async function initializeDatabase(): Promise<DataSource> {
     });
 
     const server = app.build();
+
+    // Swagger UI setup - accessible at /api-docs
+    // Set up after server is built to avoid type conflicts
+    server.use(
+      "/api-docs",
+      swaggerUi.serve as any,
+      swaggerUi.setup(swaggerSpec) as any
+    );
 
     const PORT: number = parseInt(getEnvVar("PORT") || "9000", 10);
 

@@ -272,6 +272,56 @@ yarn test:watch
 
 ---
 
+## 📖 API Documentation
+
+The API is fully documented using Swagger/OpenAPI 3.0. Once the server is running, you can access the interactive API documentation at:
+
+**Swagger UI:** `http://localhost:9000/api-docs`
+
+### Features
+
+- **Interactive API Explorer**: Test all endpoints directly from the browser
+- **Complete Schema Documentation**: All request/response models are documented
+- **Authentication Support**: Use the "Authorize" button to test protected endpoints with JWT tokens
+- **Request/Response Examples**: See example payloads for all endpoints
+- **Error Documentation**: All possible error responses are documented with status codes
+
+### Using Swagger UI
+
+1. **Start the server**: `yarn dev` or `yarn start`
+2. **Open your browser**: Navigate to `http://localhost:9000/api-docs`
+3. **Test endpoints**:
+   - Click on any endpoint to expand it
+   - Click "Try it out" to test the endpoint
+   - Fill in the request body (if required)
+   - Click "Execute" to send the request
+   - View the response below
+
+### Authentication in Swagger UI
+
+To test protected endpoints (like `/users/profile`):
+
+1. First, use the `/users/login` endpoint to get an access token
+2. Copy the `accessToken` from the response
+3. Click the "Authorize" button at the top of the Swagger UI
+4. Enter `Bearer <your-access-token>` in the value field (include the word "Bearer" followed by a space)
+5. Click "Authorize" and then "Close"
+6. Now you can test protected endpoints - the token will be automatically included in requests
+
+### Available Endpoints
+
+All endpoints are documented in Swagger UI:
+
+- `POST /api/users/register` - Register a new user
+- `POST /api/users/login` - Authenticate and get tokens
+- `POST /api/users/refresh` - Refresh access token
+- `GET /api/users/profile` - Get user profile (protected)
+- `PUT /api/users/profile` - Update user profile (protected)
+- `POST /api/users/password-reset/request` - Request password reset
+- `POST /api/users/password-reset/reset` - Reset password with token
+
+---
+
 ## ✅ Evaluation Criteria
 
 Your submission will be evaluated based on:
@@ -319,7 +369,7 @@ These are optional but will be considered favorably:
 - [X] Implement password reset flow (endpoint structure only)
 - [X] Add request validation using class-validator
 - [ ] Docker Compose setup for local development
-- [ ] API documentation with Swagger/OpenAPI
+- [X] API documentation with Swagger/OpenAPI
 
 ---
 
@@ -635,7 +685,7 @@ Authentication Success ✓
 ## 📌 Additional Notes
 
 - **Docker**: Docker Compose setup was not implemented due to time constraints and to avoid giving false impression of expertise in containerization. I have some working knowledge and from that experience do not see it a problem in the future :)
-- **API Documentation**: Swagger/OpenAPI documentation was not added due to time constraints, though the API structure is well-documented in DESIGN.md and USAGE.md
+- **API Documentation**: Swagger/OpenAPI documentation is now available at `/api-docs` with full interactive API explorer. The API structure is also documented in DESIGN.md and USAGE.md
 - **Email Service**: Password reset tokens are generated and stored securely, but actual email delivery is not implemented (would require email service integration in production)
 - **Test Coverage**: Unit tests and integration tests are comprehensive, with integration tests requiring separate test database configuration
 

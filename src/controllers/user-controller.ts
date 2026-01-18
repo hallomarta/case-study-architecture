@@ -40,8 +40,59 @@ export class UserController extends BaseController {
   }
 
   /**
-   * POST /users/register
-   * Register a new user
+   * @swagger
+   * /users/register:
+   *   post:
+   *     summary: Register a new user
+   *     description: Create a new user account with email, password, and personal information
+   *     tags: [Users]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/RegisterUserDto'
+   *           example:
+   *             email: "user@example.com"
+   *             password: "SecurePass123"
+   *             firstName: "John"
+   *             lastName: "Doe"
+   *     responses:
+   *       201:
+   *         description: User successfully registered
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/PublicUserDto'
+   *             example:
+   *               id: "550e8400-e29b-41d4-a716-446655440000"
+   *               email: "user@example.com"
+   *               firstName: "John"
+   *               lastName: "Doe"
+   *               createdAt: "2024-01-15T10:30:00.000Z"
+   *               updatedAt: "2024-01-15T10:30:00.000Z"
+   *       400:
+   *         description: Validation error (invalid email, weak password, missing fields)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Invalid email format"
+   *       409:
+   *         description: Email already exists
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Email already exists"
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpPost("/register", validateRequest(RegisterUserDto))
   async register(
@@ -66,8 +117,62 @@ export class UserController extends BaseController {
   }
 
   /**
-   * POST /users/login
-   * Authenticate user and get access and refresh tokens
+   * @swagger
+   * /users/login:
+   *   post:
+   *     summary: Authenticate user and get tokens
+   *     description: Login with email and password to receive JWT access and refresh tokens. Rate limited to prevent brute force attacks.
+   *     tags: [Users]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/LoginDto'
+   *           example:
+   *             email: "user@example.com"
+   *             password: "SecurePass123"
+   *     responses:
+   *       200:
+   *         description: Authentication successful
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/TokenResponseDto'
+   *             example:
+   *               accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   *               refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   *       400:
+   *         description: Validation error (invalid email format, missing fields)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Invalid email format"
+   *       401:
+   *         description: Invalid credentials
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Invalid email or password"
+   *       429:
+   *         description: Too many login attempts (rate limited)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/RateLimitErrorResponse'
+   *             example:
+   *               error: "Too many login attempts. Please try again later."
+   *               retryAfter: 3600
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpPost("/login", validateRequest(LoginDto), rateLimitLogin)
   async login(
@@ -105,8 +210,52 @@ export class UserController extends BaseController {
   }
 
   /**
-   * POST /users/refresh
-   * Refresh access token using refresh token
+   * @swagger
+   * /users/refresh:
+   *   post:
+   *     summary: Refresh access token
+   *     description: Get a new access token using a valid refresh token
+   *     tags: [Users]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/RefreshTokenDto'
+   *           example:
+   *             refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   *     responses:
+   *       200:
+   *         description: Token refresh successful
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/TokenResponseDto'
+   *             example:
+   *               accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   *               refreshToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   *       400:
+   *         description: Validation error (missing refresh token)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Refresh token is required"
+   *       401:
+   *         description: Invalid or expired refresh token
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Invalid or expired refresh token"
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpPost("/refresh", validateRequest(RefreshTokenDto))
   async refresh(
@@ -133,8 +282,50 @@ export class UserController extends BaseController {
   }
 
   /**
-   * GET /users/profile
-   * Get current user profile (protected)
+   * @swagger
+   * /users/profile:
+   *   get:
+   *     summary: Get current user profile
+   *     description: Retrieve the authenticated user's profile information
+   *     tags: [Users]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: User profile retrieved successfully
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/PublicUserDto'
+   *             example:
+   *               id: "550e8400-e29b-41d4-a716-446655440000"
+   *               email: "user@example.com"
+   *               firstName: "John"
+   *               lastName: "Doe"
+   *               createdAt: "2024-01-15T10:30:00.000Z"
+   *               updatedAt: "2024-01-15T10:30:00.000Z"
+   *       401:
+   *         description: Unauthorized (missing or invalid token)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Authorization token required"
+   *       404:
+   *         description: User not found
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "User not found"
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpGet("/profile", requireAuth)
   async getProfile(
@@ -159,8 +350,67 @@ export class UserController extends BaseController {
   }
 
   /**
-   * PUT /users/profile
-   * Update current user profile (protected)
+   * @swagger
+   * /users/profile:
+   *   put:
+   *     summary: Update current user profile
+   *     description: Update the authenticated user's profile (firstName and/or lastName)
+   *     tags: [Users]
+   *     security:
+   *       - bearerAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/UpdateProfileDto'
+   *           example:
+   *             firstName: "Jane"
+   *             lastName: "Smith"
+   *     responses:
+   *       200:
+   *         description: Profile updated successfully
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/PublicUserDto'
+   *             example:
+   *               id: "550e8400-e29b-41d4-a716-446655440000"
+   *               email: "user@example.com"
+   *               firstName: "Jane"
+   *               lastName: "Smith"
+   *               createdAt: "2024-01-15T10:30:00.000Z"
+   *               updatedAt: "2024-01-15T11:45:00.000Z"
+   *       400:
+   *         description: Validation error (invalid format, missing fields)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "First name must be between 1 and 100 characters"
+   *       401:
+   *         description: Unauthorized (missing or invalid token)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Authorization token required"
+   *       404:
+   *         description: User not found
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "User not found"
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpPut("/profile", requireAuth, validateRequest(UpdateProfileDto))
   async updateProfile(
@@ -189,8 +439,43 @@ export class UserController extends BaseController {
   }
 
   /**
-   * POST /users/password-reset/request
-   * Request a password reset token
+   * @swagger
+   * /users/password-reset/request:
+   *   post:
+   *     summary: Request password reset
+   *     description: Request a password reset token. Always returns success to prevent user enumeration attacks.
+   *     tags: [Users]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/RequestPasswordResetDto'
+   *           example:
+   *             email: "user@example.com"
+   *     responses:
+   *       200:
+   *         description: Password reset request processed (always returns success)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/SuccessMessageResponse'
+   *             example:
+   *               message: "If the email exists, a password reset link has been sent"
+   *       400:
+   *         description: Validation error (invalid email format)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Invalid email format"
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpPost("/password-reset/request", validateRequest(RequestPasswordResetDto))
   async requestPasswordReset(
@@ -214,8 +499,52 @@ export class UserController extends BaseController {
   }
 
   /**
-   * POST /users/password-reset/reset
-   * Reset password using a reset token
+   * @swagger
+   * /users/password-reset/reset:
+   *   post:
+   *     summary: Reset password with token
+   *     description: Reset user password using a valid password reset token
+   *     tags: [Users]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/ResetPasswordDto'
+   *           example:
+   *             token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+   *             newPassword: "NewSecurePass123"
+   *     responses:
+   *       200:
+   *         description: Password reset successful
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/SuccessMessageResponse'
+   *             example:
+   *               message: "Password has been reset successfully"
+   *       400:
+   *         description: Validation error (weak password, missing fields)
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number"
+   *       401:
+   *         description: Invalid, expired, or already-used token
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *             example:
+   *               error: "Reset token expired"
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
    */
   @httpPost("/password-reset/reset", validateRequest(ResetPasswordDto))
   async resetPassword(
