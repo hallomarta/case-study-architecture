@@ -182,6 +182,7 @@ export class UserServiceImpl implements UserService {
 
     const accessToken = jwt.sign(payload, jwtSecret, {
       expiresIn: jwtExpiresIn,
+      algorithm: "HS256",
     } as jwt.SignOptions);
 
     // Generate refresh token
@@ -190,6 +191,7 @@ export class UserServiceImpl implements UserService {
 
     const refreshToken = jwt.sign(payload, refreshSecret, {
       expiresIn: refreshExpiresIn,
+      algorithm: "HS256",
     } as jwt.SignOptions);
 
     // Revoke old refresh tokens for this user
@@ -303,6 +305,7 @@ export class UserServiceImpl implements UserService {
 
     const accessToken = jwt.sign(newPayload, jwtSecret, {
       expiresIn: jwtExpiresIn,
+      algorithm: "HS256",
     } as jwt.SignOptions);
 
     // Return new access token and same refresh token (no rotation)
@@ -459,6 +462,7 @@ export class UserServiceImpl implements UserService {
 
     const resetToken = jwt.sign(payload, resetSecret, {
       expiresIn: resetExpiresIn,
+      algorithm: "HS256",
     } as jwt.SignOptions);
 
     // Hash reset token before storing
