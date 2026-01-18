@@ -5,12 +5,18 @@ import './src/controllers';
 
 import { 
     PasswordManagerService, 
-    PasswordManagerServiceImpl 
+    PasswordManagerServiceImpl,
+    UserService,
+    UserServiceImpl,
+    JwtService,
+    JwtServiceImpl
 } from './src/services';
+
 import {
     UserRepository,
     UserRepositoryImpl
 } from './src/repositories';
+
 import { TYPES } from './src/lib';
 
 export const diContainer = new Container();
@@ -18,6 +24,15 @@ export const diContainer = new Container();
 diContainer
     .bind<PasswordManagerService>(TYPES.PasswordManagerService)
     .to(PasswordManagerServiceImpl);
+
 diContainer
     .bind<UserRepository>(TYPES.UserRepository)
     .to(UserRepositoryImpl);
+
+diContainer
+    .bind<UserService>(TYPES.UserService)
+    .to(UserServiceImpl);
+
+diContainer
+    .bind<JwtService>(TYPES.JwtService)
+    .to(JwtServiceImpl);
