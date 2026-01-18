@@ -1,15 +1,17 @@
-import { Request, Response, NextFunction } from 'express';
-import * as jwt from 'jsonwebtoken';
-import { UnauthorizedError } from '../../services/user-service';
+import { Request, Response, NextFunction } from "express";
+import * as jwt from "jsonwebtoken";
+import { UnauthorizedError } from "../../common/errors";
+import { getRequiredEnvVar } from "../../common/types";
+import { JwtPayload } from "../../common/types/jwt-payload";
 
 /**
  * Extended Express Request type with authenticated user information
  */
 export interface AuthRequest extends Request {
-    user: {
-        id: string;
-        email: string;
-    };
+  user: {
+    id: string;
+    email: string;
+  };
 }
 
 /**
@@ -19,58 +21,51 @@ export interface AuthRequest extends Request {
  * @throws UnauthorizedError if token is missing, invalid, or expired
  */
 export const requireAuth = (
-    req: AuthRequest,
-    res: Response,
-    next: NextFunction
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
 ): void => {
-    const authHeader = req.headers.authorization;
+  const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        throw new UnauthorizedError('Authorization token required');
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    throw new UnauthorizedError("Authorization token required");
+  }
+
+  const token = authHeader.substring(7).trim(); // Remove 'Bearer ' prefix and trim
+
+  if (!token) {
+    throw new UnauthorizedError("Authorization token required");
+  }
+
+  const jwtSecret = getRequiredEnvVar("JWT_SECRET");
+
+  try {
+    const decoded = jwt.verify(token, jwtSecret, {
+      algorithms: ["HS256"],
+    }) as JwtPayload;
+
+    // Validate decoded payload structure
+    if (!decoded.userId || !decoded.email) {
+      throw new UnauthorizedError("Invalid token payload");
     }
 
-    const token = authHeader.substring(7).trim(); // Remove 'Bearer ' prefix and trim
+    // Attach user info to request, mapping userId to id for consistency with entity
+    req.user = {
+      id: decoded.userId,
+      email: decoded.email,
+    };
 
-    if (!token) {
-        throw new UnauthorizedError('Authorization token required');
+    next();
+  } catch (error: unknown) {
+    if (error instanceof jwt.TokenExpiredError) {
+      throw new UnauthorizedError("Token expired");
     }
-
-    const jwtSecret = process.env.JWT_SECRET;
-    if (!jwtSecret) {
-        throw new Error('JWT_SECRET environment variable is not set');
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new UnauthorizedError("Invalid token");
     }
-
-    try {
-        // Explicitly specify algorithms for security (prevent algorithm confusion attacks)
-        const decoded = jwt.verify(token, jwtSecret, {
-            algorithms: ['HS256'],
-        }) as {
-            userId: string;
-            email: string;
-        };
-
-        // Validate decoded payload structure
-        if (!decoded.userId || !decoded.email) {
-            throw new UnauthorizedError('Invalid token payload');
-        }
-
-        // Attach user info to request, mapping userId to id for consistency with entity
-        req.user = {
-            id: decoded.userId,
-            email: decoded.email,
-        };
-
-        next();
-    } catch (error) {
-        if (error instanceof jwt.TokenExpiredError) {
-            throw new UnauthorizedError('Token expired');
-        }
-        if (error instanceof jwt.JsonWebTokenError) {
-            throw new UnauthorizedError('Invalid token');
-        }
-        if (error instanceof UnauthorizedError) {
-            throw error;
-        }
-        throw new UnauthorizedError('Authentication failed');
+    if (error instanceof UnauthorizedError) {
+      throw error;
     }
+    throw new UnauthorizedError("Authentication failed");
+  }
 };

@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "🔍 Running pre-commit checks..."
+
+echo "📝 Running lint-staged (ESLint + Prettier) on staged files..."
+npx lint-staged
+
+echo "🔧 Running TypeScript type check..."
+npm run type-check
+
+echo "🧪 Running unit tests (skipping integration tests that require database)..."
+npm run test -- --testPathIgnorePatterns=integration
+
+echo "✅ All pre-commit checks passed!"

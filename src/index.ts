@@ -1,60 +1,36 @@
-import { json } from 'body-parser';
+import { json } from "body-parser";
 
-import 'reflect-metadata';
-import dotenv from 'dotenv';
-import { InversifyExpressServer } from 'inversify-express-utils';
+import "reflect-metadata";
+import dotenv from "dotenv";
+import { InversifyExpressServer } from "inversify-express-utils";
 
-// import { createKafkaClient, Producer, Consumer } from '@marta/eventbus/dist';
-
-// import { getDataSource } from './typeormconfig';
-
-import { diContainer } from '../inversify.config';
-// import { TYPES } from './lib';
-// import { exampleEventHandler } from './events/handlers';
-import { errorHandler } from './lib/middlewares/error-handler';
+import { diContainer } from "../inversify.config";
+import { errorHandler } from "./lib/middlewares/error-handler";
+import { getEnvVar } from "./common/types";
 
 dotenv.config();
 
-(async () => {
-    try {
-        // Create Kafka producer and consumer instance
-        // const kafkaClient = await createKafkaClient();
-        // const producer = new Producer(kafkaClient);
-        // const consumer = new Consumer(kafkaClient, 'test-service-group');
+(async (): Promise<void> => {
+  try {
+    const app = new InversifyExpressServer(diContainer, null, {
+      rootPath: "/partner-app/api",
+    });
+    app.setConfig((app): void => {
+      app.use(json());
+    });
 
-        // Subscribe to all the topics the service is interested in
-        // await consumer.subscribe([
-        //     { topic: 'test-topic', eventHandler: exampleEventHandler },
-        // ]);
+    app.setErrorConfig((app): void => {
+      app.use(errorHandler);
+    });
 
-        // Bind producer instance to the DI container so it can be accessed from anywhere
-        // diContainer.bind(TYPES.producer).toConstantValue(producer);
+    const server = app.build();
 
-        // DB setup
-        // const dataSource = await getDataSource();
-        // await dataSource.initialize();
-        // diContainer.bind(TYPES.DB).toConstantValue(dataSource);
+    const PORT: number = parseInt(getEnvVar("PORT") || "9000", 10);
 
-        // Create app server
-        const app = new InversifyExpressServer(diContainer, null, {
-            rootPath: '/partner-app/api',
-        });
-        app.setConfig(app => {
-            app.use(json());
-        });
-
-        app.setErrorConfig(app => {
-            app.use(errorHandler);
-        });
-
-        const server = app.build();
-
-        const PORT = process.env.PORT || 9000;
-
-        server.listen(PORT, () => {
-            console.log(`Server listening on port ${PORT}`);
-        });
-    } catch (err) {
-        console.error(err);
-    }
+    server.listen(PORT, (): void => {
+      console.log(`Server listening on port ${PORT}`);
+    });
+  } catch (err: unknown) {
+    console.error(err);
+  }
 })();

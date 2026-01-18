@@ -14,3 +14,7 @@ yarn-error.log*
 .vscode
 
 kubeconfig-k8s-cluster
+
+# Coverage
+coverage
+*.lcov
