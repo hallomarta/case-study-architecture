@@ -143,14 +143,12 @@ export class UserController extends BaseController {
      * Handle errors and return appropriate HTTP status codes
      */
     private handleError(error: any, res: Response): void {
-        if (error instanceof ValidationError) {
-            res.status(400).json({ errors: error.errors });
-        } else if (error instanceof ConflictError) {
-            res.status(409).json({ error: error.message });
-        } else if (error instanceof AuthenticationError) {
-            res.status(401).json({ error: error.message });
-        } else if (error instanceof NotFoundError) {
-            res.status(404).json({ error: error.message });
+        if (error.statusCode) {
+            const response: any = { error: error.message };
+            if (error.errors) {
+                response.errors = error.errors;
+            }            
+            res.status(error.statusCode).json(response);
         } else {
             console.error('Unexpected error:', error);
             res.status(500).json({ error: 'Internal server error' });
