@@ -12,6 +12,7 @@ import { User } from "./entities/user";
 import { RefreshToken } from "./entities/refresh-token";
 import { LoginAttempt } from "./entities/login-attempt";
 import { PasswordResetToken } from "./entities/password-reset-token";
+import "./controllers/user-controller"; // Import controllers so they get registered
 
 dotenv.config();
 
@@ -47,7 +48,7 @@ async function initializeDatabase(): Promise<DataSource> {
     await initializeDatabase();
 
     const app = new InversifyExpressServer(diContainer, null, {
-      rootPath: "/partner-app/api",
+      rootPath: "/api",
     });
     app.setConfig((app): void => {
       app.use(json());

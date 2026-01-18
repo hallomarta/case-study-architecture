@@ -130,6 +130,71 @@ cp env.example .env
 yarn dev
 ```
 
+### Database Setup
+
+#### Prerequisites
+
+Make sure PostgreSQL is installed and running on your system.
+
+**For Ubuntu/Debian:**
+
+```bash
+# Install PostgreSQL
+sudo apt update
+sudo apt install postgresql postgresql-contrib
+
+# Start PostgreSQL service
+sudo systemctl start postgresql
+sudo systemctl enable postgresql
+
+# Set password for postgres user (optional, if not already set)
+sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'your_password';"
+```
+
+**Verify PostgreSQL is running:**
+
+```bash
+sudo systemctl status postgresql
+```
+
+#### Setting Up the Database
+
+1. **Configure your `.env` file** with your database credentials:
+   ```env
+   DATABASE_HOST=localhost
+   DATABASE_PORT=5432
+   DATABASE_NAME=case_study_db
+   DATABASE_USER=postgres
+   DATABASE_PASSWORD=your_password
+   ```
+
+2. **Run the database setup script:**
+   ```bash
+   yarn setup:db
+   ```
+
+   This script will:
+   - Create the `case_study_db` database if it doesn't exist
+   - Create all required tables:
+     - `users` - User accounts
+     - `login_attempts` - Rate limiting for login attempts
+     - `password_reset_tokens` - Password reset functionality
+     - `refresh_tokens` - JWT refresh token storage
+
+3. **Verify the setup:**
+   ```bash
+   # Connect to PostgreSQL
+   psql -U postgres -d case_study_db
+
+   # List all tables
+   \dt
+
+   # Exit psql
+   \q
+   ```
+
+You should see all four tables listed. The database is now ready to use!
+
 ### Environment Variables
 
 Create a `.env` file with the following variables:
