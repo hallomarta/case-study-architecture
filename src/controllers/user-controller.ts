@@ -10,7 +10,12 @@ import {
 } from "inversify-express-utils";
 import { BaseController } from "../lib/base-controller";
 import { UserService } from "../services/user";
-import { RegisterUserDto, UpdateProfileDto, LoginDto } from "../dto/user";
+import {
+  RegisterUserDto,
+  UpdateProfileDto,
+  LoginDto,
+  RefreshTokenDto,
+} from "../dto/user";
 import {
   ValidationError,
   ConflictError,
@@ -57,7 +62,7 @@ export class UserController extends BaseController {
 
   /**
    * POST /users/login
-   * Authenticate user and get JWT token
+   * Authenticate user and get access and refresh tokens
    */
   @httpPost("/login")
   async login(
@@ -66,11 +71,39 @@ export class UserController extends BaseController {
   ): Promise<void> {
     try {
       const loginData: LoginDto = req.body;
-      const token = await this.userService.authenticate(
+      const tokens = await this.userService.authenticate(
         loginData.email,
         loginData.password
       );
-      res.status(200).json({ token });
+      res.status(200).json(tokens);
+    } catch (error: unknown) {
+      if (error instanceof ValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof UnauthorizedError) {
+        res.status(401).json({ error: error.message });
+        return;
+      }
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+
+  /**
+   * POST /users/refresh
+   * Refresh access token using refresh token
+   */
+  @httpPost("/refresh")
+  async refresh(
+    @request() req: Request,
+    @response() res: Response
+  ): Promise<void> {
+    try {
+      const refreshData: RefreshTokenDto = req.body;
+      const tokens = await this.userService.refreshToken(
+        refreshData.refreshToken
+      );
+      res.status(200).json(tokens);
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
         res.status(400).json({ error: error.message });

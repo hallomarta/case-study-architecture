@@ -1,5 +1,6 @@
 import { UserServiceImpl } from "../user/user-service.impl";
 import { UserRepository } from "../../repositories/user";
+import { RefreshTokenRepository } from "../../repositories/refresh-token";
 import { PasswordManagerService } from "../password-manager-service";
 import { User } from "../../entities/user";
 import * as jwt from "jsonwebtoken";
@@ -8,6 +9,7 @@ describe("UserService", () => {
   let userService: UserServiceImpl;
   let mockUserRepository: jest.Mocked<UserRepository>;
   let mockPasswordManagerService: jest.Mocked<PasswordManagerService>;
+  let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
 
   const mockUser: User = {
     id: "123e4567-e89b-12d3-a456-426614174000",
@@ -40,15 +42,27 @@ describe("UserService", () => {
       compare: jest.fn(),
     };
 
+    mockRefreshTokenRepository = {
+      findByToken: jest.fn(),
+      findByUserId: jest.fn(),
+      create: jest.fn(),
+      deleteByUserId: jest.fn(),
+      delete: jest.fn(),
+      deleteExpired: jest.fn(),
+    };
+
     // Create service instance
     userService = new UserServiceImpl(
       mockUserRepository,
-      mockPasswordManagerService
+      mockPasswordManagerService,
+      mockRefreshTokenRepository
     );
 
     // Set default environment variables
     process.env.JWT_SECRET = "test-secret-key";
     process.env.JWT_EXPIRES_IN = "24h";
+    process.env.JWT_REFRESH_SECRET = "test-refresh-secret-key";
+    process.env.JWT_REFRESH_EXPIRES_IN = "7d";
   });
 
   afterEach(() => {
@@ -263,23 +277,51 @@ describe("UserService", () => {
       mockUser.password = hashedPassword;
     });
 
-    it("should successfully authenticate and return JWT token", async () => {
+    it("should successfully authenticate and return access and refresh tokens", async () => {
+      const hashedRefreshToken = "hashed:refresh:token";
       mockUserRepository.findByEmail.mockResolvedValue(mockUser);
       mockPasswordManagerService.compare.mockResolvedValue(true);
+      mockRefreshTokenRepository.deleteByUserId.mockResolvedValue();
+      mockPasswordManagerService.toHash.mockResolvedValue(hashedRefreshToken);
+      mockRefreshTokenRepository.create.mockResolvedValue({
+        id: "token-id",
+        token: hashedRefreshToken,
+        userId: mockUser.id,
+        expiresAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
 
-      const token = await userService.authenticate(email, password);
+      const tokens = await userService.authenticate(email, password);
 
-      expect(token).toBeDefined();
-      expect(typeof token).toBe("string");
+      expect(tokens).toBeDefined();
+      expect(tokens).toHaveProperty("accessToken");
+      expect(tokens).toHaveProperty("refreshToken");
+      expect(typeof tokens.accessToken).toBe("string");
+      expect(typeof tokens.refreshToken).toBe("string");
 
-      // Verify JWT payload
-      const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
+      // Verify access token payload
+      const decoded = jwt.verify(
+        tokens.accessToken,
+        process.env.JWT_SECRET!
+      ) as {
         userId: string;
         email: string;
       };
       expect(decoded.userId).toBe(mockUser.id);
       expect(decoded.email).toBe(mockUser.email);
       expect(decoded).not.toHaveProperty("password");
+
+      // Verify refresh token payload
+      const refreshDecoded = jwt.verify(
+        tokens.refreshToken,
+        process.env.JWT_REFRESH_SECRET!
+      ) as {
+        userId: string;
+        email: string;
+      };
+      expect(refreshDecoded.userId).toBe(mockUser.id);
+      expect(refreshDecoded.email).toBe(mockUser.email);
 
       expect(mockUserRepository.findByEmail).toHaveBeenCalledWith(
         email.toLowerCase()
@@ -288,6 +330,10 @@ describe("UserService", () => {
         hashedPassword,
         password
       );
+      expect(mockRefreshTokenRepository.deleteByUserId).toHaveBeenCalledWith(
+        mockUser.id
+      );
+      expect(mockRefreshTokenRepository.create).toHaveBeenCalled();
     });
 
     it("should trim and lowercase email during authentication", async () => {
@@ -342,12 +388,26 @@ describe("UserService", () => {
 
     it("should use custom JWT_EXPIRES_IN from environment", async () => {
       process.env.JWT_EXPIRES_IN = "1h";
+      const hashedRefreshToken = "hashed:refresh:token";
       mockUserRepository.findByEmail.mockResolvedValue(mockUser);
       mockPasswordManagerService.compare.mockResolvedValue(true);
+      mockRefreshTokenRepository.deleteByUserId.mockResolvedValue();
+      mockPasswordManagerService.toHash.mockResolvedValue(hashedRefreshToken);
+      mockRefreshTokenRepository.create.mockResolvedValue({
+        id: "token-id",
+        token: hashedRefreshToken,
+        userId: mockUser.id,
+        expiresAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
 
-      const token = await userService.authenticate(email, password);
+      const tokens = await userService.authenticate(email, password);
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
+      const decoded = jwt.verify(
+        tokens.accessToken,
+        process.env.JWT_SECRET!
+      ) as {
         exp: number;
       };
       expect(decoded.exp).toBeDefined();
@@ -355,12 +415,23 @@ describe("UserService", () => {
 
     it("should default to 24h when JWT_EXPIRES_IN is not set", async () => {
       delete process.env.JWT_EXPIRES_IN;
+      const hashedRefreshToken = "hashed:refresh:token";
       mockUserRepository.findByEmail.mockResolvedValue(mockUser);
       mockPasswordManagerService.compare.mockResolvedValue(true);
+      mockRefreshTokenRepository.deleteByUserId.mockResolvedValue();
+      mockPasswordManagerService.toHash.mockResolvedValue(hashedRefreshToken);
+      mockRefreshTokenRepository.create.mockResolvedValue({
+        id: "token-id",
+        token: hashedRefreshToken,
+        userId: mockUser.id,
+        expiresAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as any);
 
-      const token = await userService.authenticate(email, password);
+      const tokens = await userService.authenticate(email, password);
 
-      expect(token).toBeDefined();
+      expect(tokens).toBeDefined();
       // Restore for other tests
       process.env.JWT_EXPIRES_IN = "24h";
     });
@@ -378,6 +449,19 @@ describe("UserService", () => {
       process.env.JWT_SECRET = "test-secret-key";
     });
 
+    it("should throw Error when JWT_REFRESH_SECRET is not set", async () => {
+      delete process.env.JWT_REFRESH_SECRET;
+      mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+      mockPasswordManagerService.compare.mockResolvedValue(true);
+
+      await expect(userService.authenticate(email, password)).rejects.toThrow(
+        "JWT_REFRESH_SECRET environment variable is not set"
+      );
+
+      // Restore for other tests
+      process.env.JWT_REFRESH_SECRET = "test-refresh-secret-key";
+    });
+
     it("should prevent timing attacks by performing comparison even when user not found", async () => {
       mockUserRepository.findByEmail.mockResolvedValue(null);
       mockPasswordManagerService.compare.mockResolvedValue(false);
@@ -388,6 +472,267 @@ describe("UserService", () => {
 
       // Verify compare was called (with dummy hash)
       expect(mockPasswordManagerService.compare).toHaveBeenCalled();
+    });
+  });
+
+  describe("refreshToken", () => {
+    const refreshToken = "valid-refresh-token";
+
+    beforeEach(() => {
+      process.env.JWT_REFRESH_SECRET = "test-refresh-secret-key";
+      process.env.JWT_SECRET = "test-secret-key";
+      process.env.JWT_EXPIRES_IN = "24h";
+    });
+
+    it("should successfully refresh access token with valid refresh token", async () => {
+      const hashedRefreshToken = "hashed:refresh:token";
+      const storedToken = {
+        id: "token-id",
+        token: hashedRefreshToken,
+        userId: mockUser.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      // Create a valid refresh token
+      const validRefreshToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(
+        storedToken as any
+      );
+      mockPasswordManagerService.compare.mockResolvedValue(true);
+      mockUserRepository.findById.mockResolvedValue(mockUser);
+
+      const tokens = await userService.refreshToken(validRefreshToken);
+
+      expect(tokens).toBeDefined();
+      expect(tokens).toHaveProperty("accessToken");
+      expect(tokens).toHaveProperty("refreshToken");
+      expect(tokens.refreshToken).toBe(validRefreshToken); // Same refresh token returned
+
+      // Verify new access token
+      const decoded = jwt.verify(
+        tokens.accessToken,
+        process.env.JWT_SECRET!
+      ) as {
+        userId: string;
+        email: string;
+      };
+      expect(decoded.userId).toBe(mockUser.id);
+      expect(decoded.email).toBe(mockUser.email);
+
+      expect(mockRefreshTokenRepository.findByUserId).toHaveBeenCalledWith(
+        mockUser.id
+      );
+      expect(mockPasswordManagerService.compare).toHaveBeenCalledWith(
+        hashedRefreshToken,
+        validRefreshToken
+      );
+      expect(mockUserRepository.findById).toHaveBeenCalledWith(mockUser.id);
+    });
+
+    it("should throw ValidationError when refresh token is missing", async () => {
+      await expect(userService.refreshToken("")).rejects.toThrow(
+        "Refresh token is required"
+      );
+    });
+
+    it("should throw ValidationError when refresh token is only whitespace", async () => {
+      await expect(userService.refreshToken("   ")).rejects.toThrow(
+        "Refresh token is required"
+      );
+    });
+
+    it("should throw UnauthorizedError when refresh token is expired", async () => {
+      const expiredToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "-1h" } // Already expired
+      );
+
+      await expect(userService.refreshToken(expiredToken)).rejects.toThrow(
+        "Refresh token expired"
+      );
+    });
+
+    it("should throw UnauthorizedError when refresh token is invalid", async () => {
+      const invalidToken = "invalid.token.here";
+
+      await expect(userService.refreshToken(invalidToken)).rejects.toThrow(
+        "Invalid refresh token"
+      );
+    });
+
+    it("should throw UnauthorizedError when refresh token not found in database", async () => {
+      const validRefreshToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(null);
+
+      await expect(userService.refreshToken(validRefreshToken)).rejects.toThrow(
+        "Refresh token not found"
+      );
+    });
+
+    it("should throw UnauthorizedError when stored token is expired", async () => {
+      const validRefreshToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      const expiredStoredToken = {
+        id: "token-id",
+        token: "hashed:token",
+        userId: mockUser.id,
+        expiresAt: new Date(Date.now() - 1000), // Expired
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(
+        expiredStoredToken as any
+      );
+      mockRefreshTokenRepository.delete.mockResolvedValue();
+
+      await expect(userService.refreshToken(validRefreshToken)).rejects.toThrow(
+        "Refresh token expired"
+      );
+
+      expect(mockRefreshTokenRepository.delete).toHaveBeenCalledWith(
+        "token-id"
+      );
+    });
+
+    it("should throw UnauthorizedError when refresh token hash doesn't match", async () => {
+      const validRefreshToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      const storedToken = {
+        id: "token-id",
+        token: "different:hashed:token",
+        userId: mockUser.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(
+        storedToken as any
+      );
+      mockPasswordManagerService.compare.mockResolvedValue(false);
+
+      await expect(userService.refreshToken(validRefreshToken)).rejects.toThrow(
+        "Invalid refresh token"
+      );
+    });
+
+    it("should throw UnauthorizedError when user from token doesn't match stored token user", async () => {
+      const differentUserId = "different-user-id";
+      const validRefreshToken = jwt.sign(
+        { userId: differentUserId, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      const storedToken = {
+        id: "token-id",
+        token: "hashed:token",
+        userId: mockUser.id, // Different user
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(
+        storedToken as any
+      );
+      mockPasswordManagerService.compare.mockResolvedValue(true);
+
+      await expect(userService.refreshToken(validRefreshToken)).rejects.toThrow(
+        "Refresh token mismatch"
+      );
+    });
+
+    it("should throw UnauthorizedError when user not found", async () => {
+      const validRefreshToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      const storedToken = {
+        id: "token-id",
+        token: "hashed:token",
+        userId: mockUser.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(
+        storedToken as any
+      );
+      mockPasswordManagerService.compare.mockResolvedValue(true);
+      mockUserRepository.findById.mockResolvedValue(null);
+
+      await expect(userService.refreshToken(validRefreshToken)).rejects.toThrow(
+        "User not found"
+      );
+    });
+
+    it("should throw Error when JWT_REFRESH_SECRET is not set", async () => {
+      delete process.env.JWT_REFRESH_SECRET;
+
+      await expect(userService.refreshToken(refreshToken)).rejects.toThrow(
+        "JWT_REFRESH_SECRET environment variable is not set"
+      );
+
+      // Restore for other tests
+      process.env.JWT_REFRESH_SECRET = "test-refresh-secret-key";
+    });
+
+    it("should throw Error when JWT_SECRET is not set", async () => {
+      const validRefreshToken = jwt.sign(
+        { userId: mockUser.id, email: mockUser.email },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      const storedToken = {
+        id: "token-id",
+        token: "hashed:token",
+        userId: mockUser.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
+      mockRefreshTokenRepository.findByUserId.mockResolvedValue(
+        storedToken as any
+      );
+      mockPasswordManagerService.compare.mockResolvedValue(true);
+      mockUserRepository.findById.mockResolvedValue(mockUser);
+
+      delete process.env.JWT_SECRET;
+
+      await expect(userService.refreshToken(validRefreshToken)).rejects.toThrow(
+        "JWT_SECRET environment variable is not set"
+      );
+
+      // Restore for other tests
+      process.env.JWT_SECRET = "test-secret-key";
     });
   });
 

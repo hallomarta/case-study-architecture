@@ -34,6 +34,7 @@
 
 ## JWT Strategy
 
+### Access Tokens
 - **Payload**: `{ userId: string, email: string }`
 - **Algorithm**: HS256 (explicitly specified to prevent algorithm confusion)
 - **Expiry**: Configurable via `JWT_EXPIRES_IN` env var, defaults to `24h`
@@ -41,6 +42,28 @@
 - **Middleware**: `requireAuth` validates token from `Authorization: Bearer <token>` header
 - **Request Extension**: Attaches `req.user = { id, email }` to authenticated requests
 - **Error Handling**: Throws `UnauthorizedError` for missing/invalid/expired tokens
+
+### Refresh Tokens
+- **Purpose**: Long-lived tokens used to obtain new access tokens without re-authentication
+- **Payload**: `{ userId: string, email: string }` (same as access tokens)
+- **Algorithm**: HS256 (explicitly specified to prevent algorithm confusion)
+- **Expiry**: Configurable via `JWT_REFRESH_EXPIRES_IN` env var, defaults to `7d`
+- **Secret**: Stored in `JWT_REFRESH_SECRET` environment variable (separate from access token secret)
+- **Storage**: Refresh tokens are hashed using scrypt (same as passwords) before storing in database
+- **Database**: Stored in `refresh_tokens` table with `userId`, hashed `token`, and `expiresAt`
+- **Revocation**: Old refresh tokens are automatically revoked when user logs in (one active token per user)
+- **Validation**: Refresh tokens are validated against database before use to ensure they haven't been revoked
+- **Security**: 
+  - Tokens stored as hashes prevent database compromise from exposing valid tokens
+  - Separate secret prevents access token compromise from affecting refresh tokens
+  - Database validation ensures tokens can be revoked
+  - Expired tokens are automatically cleaned up
+- **Flow**: 
+  1. Login returns both `accessToken` and `refreshToken`
+  2. Client uses `accessToken` for API requests
+  3. When `accessToken` expires, client sends `refreshToken` to `/users/refresh` endpoint
+  4. Server validates refresh token and returns new `accessToken` (same `refreshToken` is returned, no rotation)
+  5. New login revokes previous refresh token
 
 ## Error Handling Strategy
 

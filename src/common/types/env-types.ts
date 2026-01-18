@@ -6,6 +6,8 @@ export interface EnvironmentVariables {
   PORT?: string;
   JWT_SECRET?: string;
   JWT_EXPIRES_IN?: string;
+  JWT_REFRESH_SECRET?: string;
+  JWT_REFRESH_EXPIRES_IN?: string;
   DATABASE_HOST?: string;
   DATABASE_PORT?: string;
   DATABASE_USER?: string;

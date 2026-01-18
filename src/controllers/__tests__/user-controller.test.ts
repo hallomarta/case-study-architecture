@@ -50,6 +50,7 @@ describe("UserController", () => {
     mockUserService = {
       register: jest.fn(),
       authenticate: jest.fn(),
+      refreshToken: jest.fn(),
       getProfile: jest.fn(),
       updateProfile: jest.fn(),
     };
@@ -160,16 +161,19 @@ describe("UserController", () => {
       password: "ValidPass123",
     };
 
-    it("should authenticate user and return 200 with JWT token", async () => {
-      const token = "mock-jwt-token";
-      mockUserService.authenticate.mockResolvedValue(token);
+    it("should authenticate user and return 200 with access and refresh tokens", async () => {
+      const tokens = {
+        accessToken: "mock-access-token",
+        refreshToken: "mock-refresh-token",
+      };
+      mockUserService.authenticate.mockResolvedValue(tokens);
 
       const response = await request(app)
         .post("/partner-app/api/users/login")
         .send(loginData)
         .expect(200);
 
-      expect(response.body).toEqual({ token });
+      expect(response.body).toEqual(tokens);
       expect(mockUserService.authenticate).toHaveBeenCalledWith(
         loginData.email,
         loginData.password
@@ -225,6 +229,84 @@ describe("UserController", () => {
       const response = await request(app)
         .post("/partner-app/api/users/login")
         .send({ email: "test@example.com" })
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
+    });
+  });
+
+  describe("POST /users/refresh", () => {
+    const refreshData = {
+      refreshToken: "valid-refresh-token",
+    };
+
+    it("should refresh tokens and return 200 with new access and refresh tokens", async () => {
+      const tokens = {
+        accessToken: "new-access-token",
+        refreshToken: "same-refresh-token",
+      };
+      mockUserService.refreshToken.mockResolvedValue(tokens);
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send(refreshData)
+        .expect(200);
+
+      expect(response.body).toEqual(tokens);
+      expect(mockUserService.refreshToken).toHaveBeenCalledWith(
+        refreshData.refreshToken
+      );
+    });
+
+    it("should return 400 for validation errors", async () => {
+      const errorMessage = "Refresh token is required";
+      mockUserService.refreshToken.mockRejectedValue(
+        new ValidationError(errorMessage)
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send(refreshData)
+        .expect(400);
+
+      expect(response.body).toEqual({ error: errorMessage });
+    });
+
+    it("should return 401 for invalid or expired refresh token", async () => {
+      const errorMessage = "Refresh token expired";
+      mockUserService.refreshToken.mockRejectedValue(
+        new UnauthorizedError(errorMessage)
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send(refreshData)
+        .expect(401);
+
+      expect(response.body).toEqual({ error: errorMessage });
+    });
+
+    it("should return 500 for unexpected errors", async () => {
+      mockUserService.refreshToken.mockRejectedValue(
+        new Error("Unexpected error")
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send(refreshData)
+        .expect(500);
+
+      expect(response.body).toEqual({ error: "Internal server error" });
+    });
+
+    it("should handle missing refresh token", async () => {
+      mockUserService.refreshToken.mockRejectedValue(
+        new ValidationError("Refresh token is required")
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({})
         .expect(400);
 
       expect(response.body).toHaveProperty("error");

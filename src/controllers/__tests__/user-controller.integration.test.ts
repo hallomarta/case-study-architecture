@@ -15,6 +15,10 @@ import {
 } from "../../dto/user";
 import { UserRepository, UserRepositoryImpl } from "../../repositories/user";
 import {
+  RefreshTokenRepository,
+  RefreshTokenRepositoryImpl,
+} from "../../repositories/refresh-token";
+import {
   PasswordManagerService,
   PasswordManagerServiceImpl,
 } from "../../services/password-manager-service";
@@ -42,6 +46,9 @@ describe("UserController Integration Tests", () => {
     // Set up environment variables for tests
     process.env.JWT_SECRET = "test-secret-key-for-integration-tests";
     process.env.JWT_EXPIRES_IN = "24h";
+    process.env.JWT_REFRESH_SECRET =
+      "test-refresh-secret-key-for-integration-tests";
+    process.env.JWT_REFRESH_EXPIRES_IN = "7d";
 
     // Initialize database connection
     dataSource = await getTestDataSource();
@@ -59,6 +66,11 @@ describe("UserController Integration Tests", () => {
 
     // Bind UserRepository
     container.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+
+    // Bind RefreshTokenRepository
+    container
+      .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
+      .to(RefreshTokenRepositoryImpl);
 
     // Bind UserService
     container.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
@@ -313,7 +325,7 @@ describe("UserController Integration Tests", () => {
         .send(validRegisterData);
     });
 
-    it("should authenticate user and return 200 with JWT token", async () => {
+    it("should authenticate user and return 200 with access and refresh tokens", async () => {
       const loginData = {
         email: validRegisterData.email,
         password: validRegisterData.password,
@@ -324,14 +336,17 @@ describe("UserController Integration Tests", () => {
         .send(loginData)
         .expect(200);
 
-      // Verify response contains token
-      expect(response.body).toHaveProperty("token");
-      expect(typeof response.body.token).toBe("string");
-      expect(response.body.token.length).toBeGreaterThan(0);
+      // Verify response contains both tokens
+      expect(response.body).toHaveProperty("accessToken");
+      expect(response.body).toHaveProperty("refreshToken");
+      expect(typeof response.body.accessToken).toBe("string");
+      expect(typeof response.body.refreshToken).toBe("string");
+      expect(response.body.accessToken.length).toBeGreaterThan(0);
+      expect(response.body.refreshToken.length).toBeGreaterThan(0);
 
-      // Verify token is valid JWT
+      // Verify access token is valid JWT
       const decoded = jwt.verify(
-        response.body.token,
+        response.body.accessToken,
         process.env.JWT_SECRET!
       ) as { userId: string; email: string };
 
@@ -340,6 +355,19 @@ describe("UserController Integration Tests", () => {
         "email",
         validRegisterData.email.toLowerCase()
       );
+
+      // Verify refresh token is valid JWT
+      const refreshDecoded = jwt.verify(
+        response.body.refreshToken,
+        process.env.JWT_REFRESH_SECRET!
+      ) as { userId: string; email: string };
+
+      expect(refreshDecoded).toHaveProperty("userId");
+      expect(refreshDecoded).toHaveProperty(
+        "email",
+        validRegisterData.email.toLowerCase()
+      );
+      expect(refreshDecoded.userId).toBe(decoded.userId);
     });
 
     describe("validation errors", () => {
@@ -418,7 +446,8 @@ describe("UserController Integration Tests", () => {
           })
           .expect(200);
 
-        expect(response.body).toHaveProperty("token");
+        expect(response.body).toHaveProperty("accessToken");
+        expect(response.body).toHaveProperty("refreshToken");
       });
 
       it("should handle case-insensitive email matching", async () => {
@@ -430,8 +459,174 @@ describe("UserController Integration Tests", () => {
           })
           .expect(200);
 
-        expect(response.body).toHaveProperty("token");
+        expect(response.body).toHaveProperty("accessToken");
+        expect(response.body).toHaveProperty("refreshToken");
       });
+    });
+  });
+
+  describe("POST /users/refresh", () => {
+    let refreshToken: string;
+    let accessToken: string;
+    let userId: string;
+
+    beforeEach(async () => {
+      // Register and login a user to get tokens
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send(validRegisterData);
+
+      const loginResponse = await request(app)
+        .post("/partner-app/api/users/login")
+        .send({
+          email: validRegisterData.email,
+          password: validRegisterData.password,
+        })
+        .expect(200);
+
+      accessToken = loginResponse.body.accessToken;
+      refreshToken = loginResponse.body.refreshToken;
+
+      // Decode token to get userId
+      const decoded = jwt.verify(accessToken, process.env.JWT_SECRET!) as {
+        userId: string;
+      };
+      userId = decoded.userId;
+    });
+
+    it("should refresh access token with valid refresh token", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken })
+        .expect(200);
+
+      expect(response.body).toHaveProperty("accessToken");
+      expect(response.body).toHaveProperty("refreshToken");
+      expect(typeof response.body.accessToken).toBe("string");
+      expect(typeof response.body.refreshToken).toBe("string");
+      expect(response.body.refreshToken).toBe(refreshToken); // Same refresh token
+
+      // Verify new access token is valid
+      const decoded = jwt.verify(
+        response.body.accessToken,
+        process.env.JWT_SECRET!
+      ) as { userId: string; email: string };
+
+      expect(decoded.userId).toBe(userId);
+    });
+
+    it("should return 400 for missing refresh token", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({})
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
+      expect(response.body.error).toContain("Refresh token is required");
+    });
+
+    it("should return 401 for invalid refresh token", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken: "invalid.token.here" })
+        .expect(401);
+
+      expect(response.body).toHaveProperty("error");
+    });
+
+    it("should return 401 for expired refresh token", async () => {
+      // Create an expired refresh token
+      const expiredToken = jwt.sign(
+        { userId, email: validRegisterData.email.toLowerCase() },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "-1h" }
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken: expiredToken })
+        .expect(401);
+
+      expect(response.body).toHaveProperty("error");
+      expect(response.body.error).toContain("Refresh token expired");
+    });
+
+    it("should return 401 for refresh token not in database", async () => {
+      // Create a valid JWT but not stored in database
+      const fakeToken = jwt.sign(
+        { userId, email: validRegisterData.email.toLowerCase() },
+        process.env.JWT_REFRESH_SECRET!,
+        { expiresIn: "7d" }
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken: fakeToken })
+        .expect(401);
+
+      expect(response.body).toHaveProperty("error");
+      expect(response.body.error).toContain("Refresh token not found");
+    });
+
+    it("should revoke old refresh token on new login", async () => {
+      // Get initial refresh token
+      const firstRefreshToken = refreshToken;
+
+      // Login again (should revoke old token)
+      const loginResponse = await request(app)
+        .post("/partner-app/api/users/login")
+        .send({
+          email: validRegisterData.email,
+          password: validRegisterData.password,
+        })
+        .expect(200);
+
+      const newRefreshToken = loginResponse.body.refreshToken;
+
+      // Old refresh token should no longer work
+      await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken: firstRefreshToken })
+        .expect(401);
+
+      // New refresh token should work
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken: newRefreshToken })
+        .expect(200);
+
+      expect(response.body).toHaveProperty("accessToken");
+    });
+
+    it("should allow multiple refresh requests with same refresh token", async () => {
+      // First refresh
+      const response1 = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken })
+        .expect(200);
+
+      // Second refresh with same token
+      const response2 = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken })
+        .expect(200);
+
+      // Both should return valid access tokens
+      expect(response1.body).toHaveProperty("accessToken");
+      expect(response2.body).toHaveProperty("accessToken");
+
+      // Verify both access tokens are valid
+      const decoded1 = jwt.verify(
+        response1.body.accessToken,
+        process.env.JWT_SECRET!
+      ) as { userId: string };
+      const decoded2 = jwt.verify(
+        response2.body.accessToken,
+        process.env.JWT_SECRET!
+      ) as { userId: string };
+
+      expect(decoded1.userId).toBe(userId);
+      expect(decoded2.userId).toBe(userId);
     });
   });
 

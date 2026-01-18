@@ -2,6 +2,7 @@ import {
   RegisterUserDto,
   UpdateProfileDto,
   PublicUserDto,
+  TokenResponseDto,
 } from "../../dto/user";
 
 /**
@@ -10,7 +11,8 @@ import {
  */
 export interface UserService {
   register(userData: RegisterUserDto): Promise<PublicUserDto>;
-  authenticate(email: string, password: string): Promise<string>;
+  authenticate(email: string, password: string): Promise<TokenResponseDto>;
+  refreshToken(refreshToken: string): Promise<TokenResponseDto>;
   getProfile(userId: string): Promise<PublicUserDto>;
   updateProfile(userId: string, data: UpdateProfileDto): Promise<PublicUserDto>;
 }
