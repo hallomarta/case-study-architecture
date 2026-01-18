@@ -27,6 +27,7 @@ import {
 } from "../common/errors";
 import { requireAuth, AuthRequest } from "../lib/middlewares/auth";
 import { rateLimitLogin } from "../lib/middlewares/rate-limit";
+import { validateRequest } from "../lib/middlewares/validate-request";
 import { TYPES } from "../common/types";
 
 @controller("/users")
@@ -42,13 +43,13 @@ export class UserController extends BaseController {
    * POST /users/register
    * Register a new user
    */
-  @httpPost("/register")
+  @httpPost("/register", validateRequest(RegisterUserDto))
   async register(
     @request() req: Request,
     @response() res: Response
   ): Promise<void> {
     try {
-      const userData: RegisterUserDto = req.body;
+      const userData = req.body as RegisterUserDto;
       const user = await this.userService.register(userData);
       res.status(201).json(user);
     } catch (error: unknown) {
@@ -68,13 +69,13 @@ export class UserController extends BaseController {
    * POST /users/login
    * Authenticate user and get access and refresh tokens
    */
-  @httpPost("/login", rateLimitLogin)
+  @httpPost("/login", validateRequest(LoginDto), rateLimitLogin)
   async login(
     @request() req: Request,
     @response() res: Response
   ): Promise<void> {
     try {
-      const loginData: LoginDto = req.body;
+      const loginData = req.body as LoginDto;
       const tokens = await this.userService.authenticate(
         loginData.email,
         loginData.password
@@ -107,13 +108,13 @@ export class UserController extends BaseController {
    * POST /users/refresh
    * Refresh access token using refresh token
    */
-  @httpPost("/refresh")
+  @httpPost("/refresh", validateRequest(RefreshTokenDto))
   async refresh(
     @request() req: Request,
     @response() res: Response
   ): Promise<void> {
     try {
-      const refreshData: RefreshTokenDto = req.body;
+      const refreshData = req.body as RefreshTokenDto;
       const tokens = await this.userService.refreshToken(
         refreshData.refreshToken
       );
@@ -161,14 +162,14 @@ export class UserController extends BaseController {
    * PUT /users/profile
    * Update current user profile (protected)
    */
-  @httpPut("/profile", requireAuth)
+  @httpPut("/profile", requireAuth, validateRequest(UpdateProfileDto))
   async updateProfile(
     @request() req: AuthRequest,
     @response() res: Response
   ): Promise<void> {
     try {
       // req.user is guaranteed to exist by requireAuth middleware
-      const updateData: UpdateProfileDto = req.body;
+      const updateData = req.body as UpdateProfileDto;
       const updatedProfile = await this.userService.updateProfile(
         req.user.id,
         updateData
@@ -191,13 +192,13 @@ export class UserController extends BaseController {
    * POST /users/password-reset/request
    * Request a password reset token
    */
-  @httpPost("/password-reset/request")
+  @httpPost("/password-reset/request", validateRequest(RequestPasswordResetDto))
   async requestPasswordReset(
     @request() req: Request,
     @response() res: Response
   ): Promise<void> {
     try {
-      const resetData: RequestPasswordResetDto = req.body;
+      const resetData = req.body as RequestPasswordResetDto;
       await this.userService.requestPasswordReset(resetData.email);
       // Always return success to prevent user enumeration
       res.status(200).json({
@@ -216,13 +217,13 @@ export class UserController extends BaseController {
    * POST /users/password-reset/reset
    * Reset password using a reset token
    */
-  @httpPost("/password-reset/reset")
+  @httpPost("/password-reset/reset", validateRequest(ResetPasswordDto))
   async resetPassword(
     @request() req: Request,
     @response() res: Response
   ): Promise<void> {
     try {
-      const resetData: ResetPasswordDto = req.body;
+      const resetData = req.body as ResetPasswordDto;
       await this.userService.resetPassword(
         resetData.token,
         resetData.newPassword

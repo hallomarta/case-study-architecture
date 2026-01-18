@@ -172,16 +172,14 @@ describe("UserController", () => {
     });
 
     it("should handle missing request body", async () => {
-      mockUserService.register.mockRejectedValue(
-        new ValidationError("Email is required")
-      );
-
+      // Validation middleware will catch this before service is called
       const response = await request(app)
         .post("/partner-app/api/users/register")
         .send({})
         .expect(400);
 
       expect(response.body).toHaveProperty("error");
+      expect(mockUserService.register).not.toHaveBeenCalled();
     });
   });
 
@@ -252,16 +250,14 @@ describe("UserController", () => {
     });
 
     it("should handle missing email or password", async () => {
-      mockUserService.authenticate.mockRejectedValue(
-        new ValidationError("Email is required")
-      );
-
+      // Validation middleware will catch this before service is called
       const response = await request(app)
         .post("/partner-app/api/users/login")
         .send({ email: "test@example.com" })
         .expect(400);
 
       expect(response.body).toHaveProperty("error");
+      expect(mockUserService.authenticate).not.toHaveBeenCalled();
     });
   });
 
@@ -330,16 +326,14 @@ describe("UserController", () => {
     });
 
     it("should handle missing refresh token", async () => {
-      mockUserService.refreshToken.mockRejectedValue(
-        new ValidationError("Refresh token is required")
-      );
-
+      // Validation middleware will catch this before service is called
       const response = await request(app)
         .post("/partner-app/api/users/refresh")
         .send({})
         .expect(400);
 
       expect(response.body).toHaveProperty("error");
+      expect(mockUserService.refreshToken).not.toHaveBeenCalled();
     });
   });
 

@@ -46,6 +46,8 @@
     "@types/jest": "^29.5.0",
     "@types/node": "^18.15.10",
     "body-parser": "^1.20.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.3",
     "dotenv": "^16.0.3",
     "express": "^4.18.2",
     "inversify": "^6.0.1",

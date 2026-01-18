@@ -4,7 +4,7 @@
 
 **Controller Layer** (`src/controllers/`)
 - Handles HTTP requests/responses
-- Validates request structure
+- Validates request structure using class-validator middleware
 - Delegates business logic to services
 - Maps service errors to HTTP status codes
 - Example: `UserController` handles `/users/*` routes
@@ -130,6 +130,36 @@
   - Automatic cleanup of expired blocks via `deleteExpired()` method
   - Prevents both brute force and enumeration attacks
 
+## Request Validation Strategy
+
+- **Purpose**: Validate incoming request bodies at the controller layer before they reach the service layer, providing defense-in-depth
+- **Implementation**: Uses `class-validator` and `class-transformer` libraries
+- **DTO Classes**: All DTOs are classes (not interfaces) with validation decorators:
+  - `@IsNotEmpty()`, `@IsString()`, `@IsOptional()` for basic validation
+  - `@Length()` for string length constraints
+  - Custom validators `@IsValidEmail()` and `@IsValidPassword()` that use existing `EmailValidator` and `PasswordValidator` utilities
+- **Validation Middleware**: `validateRequest()` middleware:
+  - Transforms plain request body objects to DTO class instances using `plainToInstance()`
+  - Validates instances using `validate()` from class-validator
+  - Throws `ValidationError` with formatted error messages if validation fails
+  - Attaches validated DTO instance to `req.body` if validation passes
+- **Integration**: Applied to controller endpoints via inversify-express-utils middleware pattern:
+  ```typescript
+  @httpPost("/register", validateRequest(RegisterUserDto))
+  ```
+- **Error Format**: Validation errors are thrown as `ValidationError` and caught by controller error handling, returning `{ error: error.message }` with 400 status
+- **Defense-in-Depth**: Service layer validation is maintained alongside controller validation for additional security
+- **Custom Validators**: 
+  - `IsValidEmail`: Uses existing `EmailValidator` utility for consistency
+  - `IsValidPassword`: Uses existing `PasswordValidator` utility for consistency
+- **DTOs with Validation**:
+  - `RegisterUserDto`: email (valid email), password (valid password), firstName (1-100 chars), lastName (1-100 chars)
+  - `LoginDto`: email (valid email), password (required string)
+  - `UpdateProfileDto`: firstName (optional, 1-100 chars), lastName (optional, 1-100 chars)
+  - `RefreshTokenDto`: refreshToken (required string)
+  - `RequestPasswordResetDto`: email (valid email)
+  - `ResetPasswordDto`: token (required string), newPassword (valid password)
+
 ## Error Handling Strategy
 
 - **Custom Error Classes**: 
@@ -141,6 +171,7 @@
 - **Centralized Handler**: `errorHandler` middleware maps errors to HTTP status codes
 - **Response Format**: `{ error: { message: string, code?: string } }`
 - **Controller Pattern**: Controllers catch service errors and return appropriate status codes, with fallback to error handler middleware
+- **Validation Errors**: Controller-level validation errors (from `validateRequest` middleware) are caught by controller try-catch blocks and returned as `{ error: error.message }` with 400 status
 
 ## Testing Strategy
 
