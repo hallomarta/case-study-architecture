@@ -1,7 +1,7 @@
 import { DataSource, Repository } from "typeorm";
-import { RefreshTokenRepositoryImpl } from "../refresh-token/refresh-token-repository.impl";
-import { RefreshToken } from "../../entities/refresh-token";
-import { TYPES } from "../../common/types";
+import { RefreshTokenRepositoryImpl } from "../refresh-token-repository.impl";
+import { RefreshToken } from "../../../entities/refresh-token";
+import { TYPES } from "../../../common/types";
 
 describe("RefreshTokenRepository", () => {
   let repository: RefreshTokenRepositoryImpl;

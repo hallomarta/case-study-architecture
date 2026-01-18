@@ -21,7 +21,15 @@ import {
 import {
   PasswordManagerService,
   PasswordManagerServiceImpl,
-} from "../../services/password-manager-service";
+} from "../../services/password-manager";
+import {
+  RateLimitService,
+  RateLimitServiceImpl,
+} from "../../services/rate-limit";
+import {
+  LoginAttemptRepository,
+  LoginAttemptRepositoryImpl,
+} from "../../repositories/login-attempt";
 import { errorHandler } from "../../lib/middlewares/error-handler";
 import {
   getTestDataSource,
@@ -49,6 +57,9 @@ describe("UserController Integration Tests", () => {
     process.env.JWT_REFRESH_SECRET =
       "test-refresh-secret-key-for-integration-tests";
     process.env.JWT_REFRESH_EXPIRES_IN = "7d";
+    process.env.RATE_LIMIT_MAX_ATTEMPTS = "5";
+    process.env.RATE_LIMIT_WINDOW_MS = "900000"; // 15 minutes
+    process.env.RATE_LIMIT_BLOCK_DURATION_MS = "3600000"; // 1 hour
 
     // Initialize database connection
     dataSource = await getTestDataSource();
@@ -71,6 +82,16 @@ describe("UserController Integration Tests", () => {
     container
       .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
       .to(RefreshTokenRepositoryImpl);
+
+    // Bind LoginAttemptRepository
+    container
+      .bind<LoginAttemptRepository>(TYPES.LoginAttemptRepository)
+      .to(LoginAttemptRepositoryImpl);
+
+    // Bind RateLimitService
+    container
+      .bind<RateLimitService>(TYPES.RateLimitService)
+      .to(RateLimitServiceImpl);
 
     // Bind UserService
     container.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
@@ -433,6 +454,172 @@ describe("UserController Integration Tests", () => {
 
         expect(response.body).toHaveProperty("error");
         expect(response.body.error).toContain("Invalid credentials");
+      });
+    });
+
+    describe("rate limiting", () => {
+      it("should allow login attempts within rate limit", async () => {
+        // Make 4 failed attempts (below limit of 5)
+        for (let i = 0; i < 4; i++) {
+          await request(app)
+            .post("/partner-app/api/users/login")
+            .send({
+              email: validRegisterData.email,
+              password: "WrongPassword123",
+            })
+            .expect(401);
+        }
+
+        // 5th attempt should still be allowed (not blocked yet)
+        const response = await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: validRegisterData.email,
+            password: "WrongPassword123",
+          })
+          .expect(401);
+
+        expect(response.body).toHaveProperty("error");
+      });
+
+      it("should block login after max attempts exceeded", async () => {
+        // Make 5 failed attempts to trigger rate limit
+        for (let i = 0; i < 5; i++) {
+          await request(app)
+            .post("/partner-app/api/users/login")
+            .send({
+              email: validRegisterData.email,
+              password: "WrongPassword123",
+            })
+            .expect(401);
+        }
+
+        // 6th attempt should be blocked
+        const response = await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: validRegisterData.email,
+            password: validRegisterData.password, // Even correct password should be blocked
+          })
+          .expect(429);
+
+        expect(response.body).toHaveProperty("error");
+        expect(response.body.error).toContain("Too many login attempts");
+        expect(response.body).toHaveProperty("retryAfter");
+        expect(typeof response.body.retryAfter).toBe("number");
+      });
+
+      it("should reset attempts on successful login", async () => {
+        // Make 3 failed attempts
+        for (let i = 0; i < 3; i++) {
+          await request(app)
+            .post("/partner-app/api/users/login")
+            .send({
+              email: validRegisterData.email,
+              password: "WrongPassword123",
+            })
+            .expect(401);
+        }
+
+        // Successful login should reset attempts
+        await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: validRegisterData.email,
+            password: validRegisterData.password,
+          })
+          .expect(200);
+
+        // After successful login, attempts should be reset
+        // Make 5 more failed attempts - should not be blocked
+        for (let i = 0; i < 5; i++) {
+          await request(app)
+            .post("/partner-app/api/users/login")
+            .send({
+              email: validRegisterData.email,
+              password: "WrongPassword123",
+            })
+            .expect(401);
+        }
+
+        // 6th attempt after reset should trigger block
+        const response = await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: validRegisterData.email,
+            password: "WrongPassword123",
+          })
+          .expect(429);
+
+        expect(response.body).toHaveProperty("error");
+      });
+
+      it("should rate limit per email address", async () => {
+        // Register another user
+        const secondUser = {
+          email: "seconduser@example.com",
+          password: "ValidPass123",
+          firstName: "Jane",
+          lastName: "Smith",
+        };
+        await request(app)
+          .post("/partner-app/api/users/register")
+          .send(secondUser)
+          .expect(201);
+
+        // Block first user
+        for (let i = 0; i < 5; i++) {
+          await request(app)
+            .post("/partner-app/api/users/login")
+            .send({
+              email: validRegisterData.email,
+              password: "WrongPassword123",
+            })
+            .expect(401);
+        }
+
+        // First user should be blocked
+        await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: validRegisterData.email,
+            password: validRegisterData.password,
+          })
+          .expect(429);
+
+        // Second user should still be able to login
+        await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: secondUser.email,
+            password: secondUser.password,
+          })
+          .expect(200);
+      });
+
+      it("should track failed attempts for non-existent users", async () => {
+        // Make 5 failed attempts with non-existent email
+        for (let i = 0; i < 5; i++) {
+          await request(app)
+            .post("/partner-app/api/users/login")
+            .send({
+              email: "nonexistent@example.com",
+              password: "SomePassword123",
+            })
+            .expect(401);
+        }
+
+        // 6th attempt should be blocked even for non-existent user
+        const response = await request(app)
+          .post("/partner-app/api/users/login")
+          .send({
+            email: "nonexistent@example.com",
+            password: "SomePassword123",
+          })
+          .expect(429);
+
+        expect(response.body).toHaveProperty("error");
+        expect(response.body.error).toContain("Too many login attempts");
       });
     });
 

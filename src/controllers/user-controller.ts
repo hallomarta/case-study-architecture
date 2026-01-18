@@ -21,8 +21,10 @@ import {
   ConflictError,
   UnauthorizedError,
   NotFoundError,
+  TooManyRequestsError,
 } from "../common/errors";
 import { requireAuth, AuthRequest } from "../lib/middlewares/auth";
+import { rateLimitLogin } from "../lib/middlewares/rate-limit";
 import { TYPES } from "../common/types";
 
 @controller("/users")
@@ -64,7 +66,7 @@ export class UserController extends BaseController {
    * POST /users/login
    * Authenticate user and get access and refresh tokens
    */
-  @httpPost("/login")
+  @httpPost("/login", rateLimitLogin)
   async login(
     @request() req: Request,
     @response() res: Response
@@ -83,6 +85,16 @@ export class UserController extends BaseController {
       }
       if (error instanceof UnauthorizedError) {
         res.status(401).json({ error: error.message });
+        return;
+      }
+      if (error instanceof TooManyRequestsError) {
+        const retryAfter = error.retryAfter
+          ? Math.ceil(error.retryAfter)
+          : undefined;
+        res.status(429).json({
+          error: error.message,
+          ...(retryAfter && { retryAfter }),
+        });
         return;
       }
       res.status(500).json({ error: "Internal server error" });

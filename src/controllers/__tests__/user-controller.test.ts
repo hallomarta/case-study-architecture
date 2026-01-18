@@ -19,7 +19,18 @@ import {
   UnauthorizedError,
   NotFoundError,
 } from "../../common/errors";
+import { RateLimitService } from "../../services/rate-limit";
 import { TYPES } from "../../common/types";
+
+// Mock the inversify config to use the test container
+jest.mock("../../../inversify.config", () => {
+  const mockContainer = {
+    get: jest.fn(),
+  };
+  return {
+    diContainer: mockContainer,
+  };
+});
 
 describe("UserController", () => {
   let app: Express.Application;
@@ -55,10 +66,27 @@ describe("UserController", () => {
       updateProfile: jest.fn(),
     };
 
-    // Bind mock service
+    // Create mock rate limit service
+    const mockRateLimitService: jest.Mocked<RateLimitService> = {
+      checkRateLimit: jest.fn().mockResolvedValue(undefined),
+      recordFailedAttempt: jest.fn().mockResolvedValue(undefined),
+      recordSuccessfulAttempt: jest.fn().mockResolvedValue(undefined),
+    };
+
+    // Bind mock services
     container
       .bind<UserService>(TYPES.UserService)
       .toConstantValue(mockUserService);
+    container
+      .bind<RateLimitService>(TYPES.RateLimitService)
+      .toConstantValue(mockRateLimitService);
+
+    // Mock the global diContainer to use our test container
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { diContainer } = require("../../../inversify.config");
+    diContainer.get = jest.fn((serviceIdentifier: symbol) => {
+      return container.get(serviceIdentifier);
+    });
 
     // Create server
     const server = new InversifyExpressServer(container, null, {

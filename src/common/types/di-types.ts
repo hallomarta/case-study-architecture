@@ -11,8 +11,10 @@ export const TYPES = {
   ExampleService: Symbol.for("ExampleService"),
   UserService: Symbol.for("UserService"),
   PasswordManagerService: Symbol.for("PasswordManagerService"),
+  RateLimitService: Symbol.for("RateLimitService"),
 
   // Repositories
   UserRepository: Symbol.for("UserRepository"),
   RefreshTokenRepository: Symbol.for("RefreshTokenRepository"),
+  LoginAttemptRepository: Symbol.for("LoginAttemptRepository"),
 } as const;

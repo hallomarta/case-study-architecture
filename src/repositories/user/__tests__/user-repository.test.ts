@@ -1,7 +1,7 @@
 import { DataSource, QueryFailedError, Repository } from "typeorm";
-import { UserRepositoryImpl } from "../user/user-repository.impl";
-import { User } from "../../entities/user";
-import { CreateUserDto, UpdateUserDto } from "../../dto/user";
+import { UserRepositoryImpl } from "../user-repository.impl";
+import { User } from "../../../entities/user";
+import { CreateUserDto, UpdateUserDto } from "../../../dto/user";
 
 describe("UserRepository", () => {
   let userRepository: UserRepositoryImpl;

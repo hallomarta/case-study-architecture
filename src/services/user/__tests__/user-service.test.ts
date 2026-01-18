@@ -1,8 +1,9 @@
-import { UserServiceImpl } from "../user/user-service.impl";
-import { UserRepository } from "../../repositories/user";
-import { RefreshTokenRepository } from "../../repositories/refresh-token";
-import { PasswordManagerService } from "../password-manager-service";
-import { User } from "../../entities/user";
+import { UserServiceImpl } from "../user-service.impl";
+import { UserRepository } from "../../../repositories/user";
+import { RefreshTokenRepository } from "../../../repositories/refresh-token";
+import { PasswordManagerService } from "../../password-manager";
+import { RateLimitService } from "../../rate-limit";
+import { User } from "../../../entities/user";
 import * as jwt from "jsonwebtoken";
 
 describe("UserService", () => {
@@ -10,6 +11,7 @@ describe("UserService", () => {
   let mockUserRepository: jest.Mocked<UserRepository>;
   let mockPasswordManagerService: jest.Mocked<PasswordManagerService>;
   let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
+  let mockRateLimitService: jest.Mocked<RateLimitService>;
 
   const mockUser: User = {
     id: "123e4567-e89b-12d3-a456-426614174000",
@@ -51,11 +53,18 @@ describe("UserService", () => {
       deleteExpired: jest.fn(),
     };
 
+    mockRateLimitService = {
+      checkRateLimit: jest.fn(),
+      recordFailedAttempt: jest.fn(),
+      recordSuccessfulAttempt: jest.fn(),
+    };
+
     // Create service instance
     userService = new UserServiceImpl(
       mockUserRepository,
       mockPasswordManagerService,
-      mockRefreshTokenRepository
+      mockRefreshTokenRepository,
+      mockRateLimitService
     );
 
     // Set default environment variables
@@ -283,6 +292,7 @@ describe("UserService", () => {
       mockPasswordManagerService.compare.mockResolvedValue(true);
       mockRefreshTokenRepository.deleteByUserId.mockResolvedValue();
       mockPasswordManagerService.toHash.mockResolvedValue(hashedRefreshToken);
+      mockRateLimitService.recordSuccessfulAttempt.mockResolvedValue();
       mockRefreshTokenRepository.create.mockResolvedValue({
         id: "token-id",
         token: hashedRefreshToken,
@@ -334,6 +344,9 @@ describe("UserService", () => {
         mockUser.id
       );
       expect(mockRefreshTokenRepository.create).toHaveBeenCalled();
+      expect(mockRateLimitService.recordSuccessfulAttempt).toHaveBeenCalledWith(
+        email.toLowerCase()
+      );
     });
 
     it("should trim and lowercase email during authentication", async () => {
@@ -368,6 +381,7 @@ describe("UserService", () => {
     it("should throw UnauthorizedError when user is not found", async () => {
       mockUserRepository.findByEmail.mockResolvedValue(null);
       mockPasswordManagerService.compare.mockResolvedValue(false);
+      mockRateLimitService.recordFailedAttempt.mockResolvedValue();
 
       await expect(userService.authenticate(email, password)).rejects.toThrow(
         "Invalid credentials"
@@ -375,15 +389,25 @@ describe("UserService", () => {
 
       // Should still call compare with dummy hash to prevent timing attacks
       expect(mockPasswordManagerService.compare).toHaveBeenCalled();
+      // Should record failed attempt
+      expect(mockRateLimitService.recordFailedAttempt).toHaveBeenCalledWith(
+        email.toLowerCase()
+      );
     });
 
     it("should throw UnauthorizedError when password is incorrect", async () => {
       mockUserRepository.findByEmail.mockResolvedValue(mockUser);
       mockPasswordManagerService.compare.mockResolvedValue(false);
+      mockRateLimitService.recordFailedAttempt.mockResolvedValue();
 
       await expect(
         userService.authenticate(email, "wrongpassword")
       ).rejects.toThrow("Invalid credentials");
+
+      // Should record failed attempt
+      expect(mockRateLimitService.recordFailedAttempt).toHaveBeenCalledWith(
+        email.toLowerCase()
+      );
     });
 
     it("should use custom JWT_EXPIRES_IN from environment", async () => {
@@ -393,6 +417,7 @@ describe("UserService", () => {
       mockPasswordManagerService.compare.mockResolvedValue(true);
       mockRefreshTokenRepository.deleteByUserId.mockResolvedValue();
       mockPasswordManagerService.toHash.mockResolvedValue(hashedRefreshToken);
+      mockRateLimitService.recordSuccessfulAttempt.mockResolvedValue();
       mockRefreshTokenRepository.create.mockResolvedValue({
         id: "token-id",
         token: hashedRefreshToken,
@@ -420,6 +445,7 @@ describe("UserService", () => {
       mockPasswordManagerService.compare.mockResolvedValue(true);
       mockRefreshTokenRepository.deleteByUserId.mockResolvedValue();
       mockPasswordManagerService.toHash.mockResolvedValue(hashedRefreshToken);
+      mockRateLimitService.recordSuccessfulAttempt.mockResolvedValue();
       mockRefreshTokenRepository.create.mockResolvedValue({
         id: "token-id",
         token: hashedRefreshToken,
@@ -465,6 +491,7 @@ describe("UserService", () => {
     it("should prevent timing attacks by performing comparison even when user not found", async () => {
       mockUserRepository.findByEmail.mockResolvedValue(null);
       mockPasswordManagerService.compare.mockResolvedValue(false);
+      mockRateLimitService.recordFailedAttempt.mockResolvedValue();
 
       await expect(userService.authenticate(email, password)).rejects.toThrow(
         "Invalid credentials"
@@ -472,6 +499,10 @@ describe("UserService", () => {
 
       // Verify compare was called (with dummy hash)
       expect(mockPasswordManagerService.compare).toHaveBeenCalled();
+      // Should record failed attempt
+      expect(mockRateLimitService.recordFailedAttempt).toHaveBeenCalledWith(
+        email.toLowerCase()
+      );
     });
   });
 

@@ -4,7 +4,8 @@ import { User } from "../../entities/user";
 import { UserRepository } from "../../repositories/user/user-repository.interface";
 import { RefreshTokenRepository } from "../../repositories/refresh-token";
 import { CreateUserDto, UpdateUserDto } from "../../dto/user";
-import { PasswordManagerService } from "../password-manager-service";
+import { PasswordManagerService } from "../password-manager";
+import { RateLimitService } from "../rate-limit";
 import { UserService } from "./user-service.interface";
 import {
   RegisterUserDto,
@@ -30,7 +31,9 @@ export class UserServiceImpl implements UserService {
     @inject(TYPES.PasswordManagerService)
     private passwordManagerService: PasswordManagerService,
     @inject(TYPES.RefreshTokenRepository)
-    private refreshTokenRepository: RefreshTokenRepository
+    private refreshTokenRepository: RefreshTokenRepository,
+    @inject(TYPES.RateLimitService)
+    private rateLimitService: RateLimitService
   ) {}
 
   /**
@@ -155,8 +158,15 @@ export class UserServiceImpl implements UserService {
     }
 
     if (!user || !isValid) {
+      // Record failed attempt (even if user doesn't exist to prevent enumeration)
+      const identifier = email.trim().toLowerCase();
+      await this.rateLimitService.recordFailedAttempt(identifier);
       throw new UnauthorizedError("Invalid credentials");
     }
+
+    // Record successful attempt and reset rate limit
+    const identifier = email.trim().toLowerCase();
+    await this.rateLimitService.recordSuccessfulAttempt(identifier);
 
     // Generate access token
     const jwtSecret = getRequiredEnvVar("JWT_SECRET");

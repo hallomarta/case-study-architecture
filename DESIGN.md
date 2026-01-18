@@ -65,6 +65,33 @@
   4. Server validates refresh token and returns new `accessToken` (same `refreshToken` is returned, no rotation)
   5. New login revokes previous refresh token
 
+## Rate Limiting Strategy
+
+- **Purpose**: Protect login endpoint against brute force attacks
+- **Storage**: Database-based approach using `login_attempts` table
+- **Identifier**: Email address (more secure than IP, works across networks and VPNs)
+- **Algorithm**: Sliding window with configurable limits
+- **Configuration**:
+  - `RATE_LIMIT_MAX_ATTEMPTS` (default: 5) - Maximum failed attempts allowed
+  - `RATE_LIMIT_WINDOW_MS` (default: 900000 = 15 minutes) - Time window for counting attempts
+  - `RATE_LIMIT_BLOCK_DURATION_MS` (default: 3600000 = 1 hour) - Duration of block after max attempts exceeded
+- **Behavior**:
+  - Failed login attempts increment counter per email address
+  - After max attempts exceeded, email is blocked for configured duration
+  - Successful login immediately resets attempt counter (good UX)
+  - Blocked users receive 429 status with `retryAfter` header indicating seconds until unblock
+  - Attempts are tracked even for non-existent users (prevents enumeration attacks)
+- **Implementation**:
+  - `LoginAttempt` entity stores attempts, identifier, and `blockedUntil` timestamp
+  - `RateLimitService` handles rate limiting logic and attempt tracking
+  - `rateLimitLogin` middleware checks rate limit before processing login request
+  - `UserService.authenticate()` records failed/successful attempts
+- **Security Considerations**:
+  - Email-based tracking prevents IP-based workarounds (VPN, proxy)
+  - Database persistence works across multiple server instances
+  - Automatic cleanup of expired blocks via `deleteExpired()` method
+  - Prevents both brute force and enumeration attacks
+
 ## Error Handling Strategy
 
 - **Custom Error Classes**: 
@@ -72,6 +99,7 @@
   - `UnauthorizedError` (401) - Authentication failures
   - `NotFoundError` (404) - Resource not found
   - `ConflictError` (409) - Resource conflicts (e.g., duplicate email)
+  - `TooManyRequestsError` (429) - Rate limit exceeded
 - **Centralized Handler**: `errorHandler` middleware maps errors to HTTP status codes
 - **Response Format**: `{ error: { message: string, code?: string } }`
 - **Controller Pattern**: Controllers catch service errors and return appropriate status codes, with fallback to error handler middleware
