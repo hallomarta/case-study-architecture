@@ -1,0 +1,489 @@
+import 'reflect-metadata';
+import { Container } from 'inversify';
+import { InversifyExpressServer } from 'inversify-express-utils';
+import request from 'supertest';
+import * as jwt from 'jsonwebtoken';
+import { json } from 'body-parser';
+import { Express } from 'express';
+// Import controller file to register it with inversify-express-utils decorators
+import '../user-controller';
+import {
+    UserService,
+    RegisterUserDto,
+    PublicUserDto,
+    UpdateProfileDto,
+    ValidationError,
+    ConflictError,
+    UnauthorizedError,
+    NotFoundError,
+} from '../../services/user-service';
+
+describe('UserController', () => {
+    let app: Express.Application;
+    let container: Container;
+    let mockUserService: jest.Mocked<UserService>;
+
+    const mockPublicUser: PublicUserDto = {
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        email: 'test@example.com',
+        firstName: 'John',
+        lastName: 'Doe',
+        createdAt: new Date('2024-01-01'),
+        updatedAt: new Date('2024-01-01'),
+    };
+
+    const validRegisterData: RegisterUserDto = {
+        email: 'newuser@example.com',
+        password: 'ValidPass123',
+        firstName: 'Jane',
+        lastName: 'Smith',
+    };
+
+    beforeEach(() => {
+        // Create container
+        container = new Container();
+
+        // Create mock service
+        mockUserService = {
+            register: jest.fn(),
+            authenticate: jest.fn(),
+            getProfile: jest.fn(),
+            updateProfile: jest.fn(),
+        };
+
+        // Bind mock service
+        container
+            .bind<UserService>(Symbol.for('UserService'))
+            .toConstantValue(mockUserService);
+
+        // Create server
+        const server = new InversifyExpressServer(container, null, {
+            rootPath: '/partner-app/api',
+        });
+        server.setConfig(app => {
+            app.use(json());
+        });
+
+        app = server.build();
+
+        // Set JWT secret for tests
+        process.env.JWT_SECRET = 'test-secret-key';
+        process.env.JWT_EXPIRES_IN = '24h';
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    describe('POST /users/register', () => {
+        it('should register a new user and return 201 with user data', async () => {
+            mockUserService.register.mockResolvedValue(mockPublicUser);
+
+            const response = await request(app)
+                .post('/partner-app/api/users/register')
+                .send(validRegisterData)
+                .expect(201);
+
+            expect(response.body).toEqual(mockPublicUser);
+            expect(response.body).not.toHaveProperty('password');
+            expect(mockUserService.register).toHaveBeenCalledWith(
+                validRegisterData
+            );
+        });
+
+        it('should return 400 for validation errors', async () => {
+            const errorMessage = 'Email is required';
+            mockUserService.register.mockRejectedValue(
+                new ValidationError(errorMessage)
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/register')
+                .send(validRegisterData)
+                .expect(400);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 409 for conflict errors (duplicate email)', async () => {
+            const errorMessage = 'User with email test@example.com already exists';
+            mockUserService.register.mockRejectedValue(
+                new ConflictError(errorMessage)
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/register')
+                .send(validRegisterData)
+                .expect(409);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 500 for unexpected errors', async () => {
+            mockUserService.register.mockRejectedValue(
+                new Error('Unexpected error')
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/register')
+                .send(validRegisterData)
+                .expect(500);
+
+            expect(response.body).toEqual({ error: 'Internal server error' });
+        });
+
+        it('should handle missing request body', async () => {
+            const response = await request(app)
+                .post('/partner-app/api/users/register')
+                .send({})
+                .expect(400);
+
+            expect(response.body).toHaveProperty('error');
+        });
+    });
+
+    describe('POST /users/login', () => {
+        const loginData = {
+            email: 'test@example.com',
+            password: 'ValidPass123',
+        };
+
+        it('should authenticate user and return 200 with JWT token', async () => {
+            const token = 'mock-jwt-token';
+            mockUserService.authenticate.mockResolvedValue(token);
+
+            const response = await request(app)
+                .post('/partner-app/api/users/login')
+                .send(loginData)
+                .expect(200);
+
+            expect(response.body).toEqual({ token });
+            expect(mockUserService.authenticate).toHaveBeenCalledWith(
+                loginData.email,
+                loginData.password
+            );
+        });
+
+        it('should return 400 for validation errors', async () => {
+            const errorMessage = 'Email is required';
+            mockUserService.authenticate.mockRejectedValue(
+                new ValidationError(errorMessage)
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/login')
+                .send(loginData)
+                .expect(400);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 401 for invalid credentials', async () => {
+            const errorMessage = 'Invalid credentials';
+            mockUserService.authenticate.mockRejectedValue(
+                new UnauthorizedError(errorMessage)
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/login')
+                .send(loginData)
+                .expect(401);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 500 for unexpected errors', async () => {
+            mockUserService.authenticate.mockRejectedValue(
+                new Error('Unexpected error')
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/login')
+                .send(loginData)
+                .expect(500);
+
+            expect(response.body).toEqual({ error: 'Internal server error' });
+        });
+
+        it('should handle missing email or password', async () => {
+            mockUserService.authenticate.mockRejectedValue(
+                new ValidationError('Email is required')
+            );
+
+            const response = await request(app)
+                .post('/partner-app/api/users/login')
+                .send({ email: 'test@example.com' })
+                .expect(400);
+
+            expect(response.body).toHaveProperty('error');
+        });
+    });
+
+    describe('GET /users/profile', () => {
+        const generateToken = (userId: string, email: string): string => {
+            return jwt.sign({ userId, email }, process.env.JWT_SECRET!, {
+                expiresIn: '24h',
+            });
+        };
+
+        it('should return 200 with user profile when authenticated', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            mockUserService.getProfile.mockResolvedValue(mockPublicUser);
+
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(200);
+
+            expect(response.body).toEqual(mockPublicUser);
+            expect(response.body).not.toHaveProperty('password');
+            expect(mockUserService.getProfile).toHaveBeenCalledWith(
+                mockPublicUser.id
+            );
+        });
+
+        it('should return 401 when no authorization header is provided', async () => {
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .expect(401);
+
+            expect(response.body).toEqual({
+                error: 'Authorization token required',
+            });
+            expect(mockUserService.getProfile).not.toHaveBeenCalled();
+        });
+
+        it('should return 401 when authorization header is missing Bearer prefix', async () => {
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', 'InvalidToken')
+                .expect(401);
+
+            expect(response.body).toEqual({
+                error: 'Authorization token required',
+            });
+        });
+
+        it('should return 401 when token is invalid', async () => {
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', 'Bearer invalid-token')
+                .expect(401);
+
+            expect(response.body).toHaveProperty('error');
+            expect(mockUserService.getProfile).not.toHaveBeenCalled();
+        });
+
+        it('should return 401 when token is expired', async () => {
+            const expiredToken = jwt.sign(
+                { userId: mockPublicUser.id, email: mockPublicUser.email },
+                process.env.JWT_SECRET!,
+                { expiresIn: '-1h' }
+            );
+
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${expiredToken}`)
+                .expect(401);
+
+            expect(response.body).toEqual({ error: 'Token expired' });
+        });
+
+        it('should return 400 for validation errors', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            const errorMessage = 'User ID is required';
+            mockUserService.getProfile.mockRejectedValue(
+                new ValidationError(errorMessage)
+            );
+
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(400);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 404 when user is not found', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            const errorMessage = 'User with id 123 not found';
+            mockUserService.getProfile.mockRejectedValue(
+                new NotFoundError(errorMessage)
+            );
+
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(404);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 500 when JWT_SECRET is not set', async () => {
+            const originalSecret = process.env.JWT_SECRET;
+            delete process.env.JWT_SECRET;
+
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+
+            const response = await request(app)
+                .get('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(500);
+
+            expect(response.body).toEqual({
+                error: 'JWT_SECRET environment variable is not set',
+            });
+
+            process.env.JWT_SECRET = originalSecret;
+        });
+    });
+
+    describe('PUT /users/profile', () => {
+        const generateToken = (userId: string, email: string): string => {
+            return jwt.sign({ userId, email }, process.env.JWT_SECRET!, {
+                expiresIn: '24h',
+            });
+        };
+
+        const updateData: UpdateProfileDto = {
+            firstName: 'Updated',
+            lastName: 'Name',
+        };
+
+        const updatedUser: PublicUserDto = {
+            ...mockPublicUser,
+            firstName: 'Updated',
+            lastName: 'Name',
+            updatedAt: new Date('2024-01-02'),
+        };
+
+        it('should update user profile and return 200 with updated data', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            mockUserService.updateProfile.mockResolvedValue(updatedUser);
+
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send(updateData)
+                .expect(200);
+
+            expect(response.body).toEqual(updatedUser);
+            expect(response.body).not.toHaveProperty('password');
+            expect(mockUserService.updateProfile).toHaveBeenCalledWith(
+                mockPublicUser.id,
+                updateData
+            );
+        });
+
+        it('should update only firstName when provided', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            const partialUpdate: UpdateProfileDto = { firstName: 'NewFirst' };
+            const partialUpdatedUser: PublicUserDto = {
+                ...mockPublicUser,
+                firstName: 'NewFirst',
+            };
+            mockUserService.updateProfile.mockResolvedValue(partialUpdatedUser);
+
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send(partialUpdate)
+                .expect(200);
+
+            expect(response.body.firstName).toBe('NewFirst');
+            expect(mockUserService.updateProfile).toHaveBeenCalledWith(
+                mockPublicUser.id,
+                partialUpdate
+            );
+        });
+
+        it('should update only lastName when provided', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            const partialUpdate: UpdateProfileDto = { lastName: 'NewLast' };
+            const partialUpdatedUser: PublicUserDto = {
+                ...mockPublicUser,
+                lastName: 'NewLast',
+            };
+            mockUserService.updateProfile.mockResolvedValue(partialUpdatedUser);
+
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send(partialUpdate)
+                .expect(200);
+
+            expect(response.body.lastName).toBe('NewLast');
+        });
+
+        it('should return 401 when no authorization header is provided', async () => {
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .send(updateData)
+                .expect(401);
+
+            expect(response.body).toEqual({
+                error: 'Authorization token required',
+            });
+            expect(mockUserService.updateProfile).not.toHaveBeenCalled();
+        });
+
+        it('should return 401 when token is invalid', async () => {
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', 'Bearer invalid-token')
+                .send(updateData)
+                .expect(401);
+
+            expect(response.body).toHaveProperty('error');
+            expect(mockUserService.updateProfile).not.toHaveBeenCalled();
+        });
+
+        it('should return 400 for validation errors', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            const errorMessage =
+                'At least one field (firstName or lastName) must be provided';
+            mockUserService.updateProfile.mockRejectedValue(
+                new ValidationError(errorMessage)
+            );
+
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({})
+                .expect(400);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 404 when user is not found', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            const errorMessage = 'User with id 123 not found';
+            mockUserService.updateProfile.mockRejectedValue(
+                new NotFoundError(errorMessage)
+            );
+
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send(updateData)
+                .expect(404);
+
+            expect(response.body).toEqual({ error: errorMessage });
+        });
+
+        it('should return 500 for unexpected errors', async () => {
+            const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+            mockUserService.updateProfile.mockRejectedValue(
+                new Error('Unexpected error')
+            );
+
+            const response = await request(app)
+                .put('/partner-app/api/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send(updateData)
+                .expect(500);
+
+            expect(response.body).toEqual({ error: 'Internal server error' });
+        });
+    });
+});
