@@ -64,6 +64,8 @@ describe("UserController", () => {
       refreshToken: jest.fn(),
       getProfile: jest.fn(),
       updateProfile: jest.fn(),
+      requestPasswordReset: jest.fn(),
+      resetPassword: jest.fn(),
     };
 
     // Create mock rate limit service

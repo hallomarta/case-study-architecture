@@ -6,3 +6,5 @@ export { UpdateUserDto } from "./update-user.dto";
 export { LoginDto } from "./login.dto";
 export { RefreshTokenDto } from "./refresh-token.dto";
 export { TokenResponseDto } from "./token-response.dto";
+export { RequestPasswordResetDto } from "./request-password-reset.dto";
+export { ResetPasswordDto } from "./reset-password.dto";

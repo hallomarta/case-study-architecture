@@ -3,6 +3,7 @@ import * as jwt from "jsonwebtoken";
 import { User } from "../../entities/user";
 import { UserRepository } from "../../repositories/user/user-repository.interface";
 import { RefreshTokenRepository } from "../../repositories/refresh-token";
+import { PasswordResetTokenRepository } from "../../repositories/password-reset-token";
 import { CreateUserDto, UpdateUserDto } from "../../dto/user";
 import { PasswordManagerService } from "../password-manager";
 import { RateLimitService } from "../rate-limit";
@@ -33,7 +34,9 @@ export class UserServiceImpl implements UserService {
     @inject(TYPES.RefreshTokenRepository)
     private refreshTokenRepository: RefreshTokenRepository,
     @inject(TYPES.RateLimitService)
-    private rateLimitService: RateLimitService
+    private rateLimitService: RateLimitService,
+    @inject(TYPES.PasswordResetTokenRepository)
+    private passwordResetTokenRepository: PasswordResetTokenRepository
   ) {}
 
   /**
@@ -411,5 +414,175 @@ export class UserServiceImpl implements UserService {
 
     // Return public user data
     return this.toPublicUser(user);
+  }
+
+  /**
+   * Requests a password reset by generating a reset token
+   * @param email - User email address
+   * @returns Promise that resolves when token is generated
+   * @throws ValidationError if email is missing or invalid
+   * @note Always returns successfully to prevent user enumeration
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    // Validate input
+    if (!email || email.trim().length === 0) {
+      throw new ValidationError("Email is required");
+    }
+
+    // Normalize email
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Validate email format
+    if (!EmailValidator.validate(normalizedEmail)) {
+      throw new ValidationError("Invalid email format");
+    }
+
+    // Find user by email (don't reveal if user exists to prevent enumeration)
+    const user = await this.userRepository.findByEmail(normalizedEmail);
+
+    // If user doesn't exist, silently return success to prevent enumeration
+    if (!user) {
+      return;
+    }
+
+    // Invalidate any existing password reset tokens for this user
+    await this.passwordResetTokenRepository.deleteByUserId(user.id);
+
+    // Generate password reset token
+    const resetSecret = getRequiredEnvVar("PASSWORD_RESET_SECRET");
+    const resetExpiresIn = getEnvVar("PASSWORD_RESET_TOKEN_EXPIRES_IN") || "1h";
+
+    const payload: JwtPayload = {
+      userId: user.id,
+      email: user.email,
+    };
+
+    const resetToken = jwt.sign(payload, resetSecret, {
+      expiresIn: resetExpiresIn,
+    } as jwt.SignOptions);
+
+    // Hash reset token before storing
+    const hashedResetToken = await this.passwordManagerService.toHash(
+      resetToken
+    );
+
+    // Calculate expiration date
+    const expiresAt = new Date();
+    const expiresInMs = this.parseExpiresIn(resetExpiresIn);
+    expiresAt.setTime(expiresAt.getTime() + expiresInMs);
+
+    // Store reset token in database
+    await this.passwordResetTokenRepository.create({
+      token: hashedResetToken,
+      userId: user.id,
+      expiresAt,
+    });
+
+    // In a real application, you would send the resetToken via email here
+    // For this implementation, we just generate and store it
+  }
+
+  /**
+   * Resets user password using a valid reset token
+   * @param token - The password reset token
+   * @param newPassword - The new password
+   * @returns Promise that resolves when password is reset
+   * @throws ValidationError if token or password is missing or invalid
+   * @throws UnauthorizedError if token is invalid, expired, or already used
+   */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    // Validate inputs
+    if (!token || token.trim().length === 0) {
+      throw new ValidationError("Reset token is required");
+    }
+    if (!newPassword || newPassword.trim().length === 0) {
+      throw new ValidationError("New password is required");
+    }
+
+    // Validate password policy
+    if (!PasswordValidator.validate(newPassword)) {
+      throw new ValidationError(PasswordValidator.getErrorMessage());
+    }
+
+    const resetSecret = getRequiredEnvVar("PASSWORD_RESET_SECRET");
+
+    // Verify and decode reset token
+    let decoded: JwtPayload;
+    try {
+      decoded = jwt.verify(token, resetSecret, {
+        algorithms: ["HS256"],
+      }) as JwtPayload;
+    } catch (error: unknown) {
+      if (error instanceof jwt.TokenExpiredError) {
+        throw new UnauthorizedError("Reset token expired");
+      }
+      if (error instanceof jwt.JsonWebTokenError) {
+        throw new UnauthorizedError("Invalid reset token");
+      }
+      throw new UnauthorizedError("Failed to verify reset token");
+    }
+
+    // Validate decoded payload structure
+    if (!decoded.userId || !decoded.email) {
+      throw new UnauthorizedError("Invalid reset token payload");
+    }
+
+    // Find reset token in database
+    const storedToken = await this.passwordResetTokenRepository.findByUserId(
+      decoded.userId
+    );
+
+    if (!storedToken) {
+      throw new UnauthorizedError("Reset token not found");
+    }
+
+    // Check if token has been used
+    if (storedToken.usedAt !== null) {
+      throw new UnauthorizedError("Reset token has already been used");
+    }
+
+    // Check database expiry (cheap check before expensive hash comparison)
+    if (storedToken.expiresAt < new Date()) {
+      // Clean up expired token
+      await this.passwordResetTokenRepository.delete(storedToken.id);
+      throw new UnauthorizedError("Reset token expired");
+    }
+
+    // Verify the incoming reset token matches the stored hash (timing-safe comparison)
+    const isValid = await this.passwordManagerService.compare(
+      storedToken.token,
+      token
+    );
+
+    if (!isValid) {
+      throw new UnauthorizedError("Invalid reset token");
+    }
+
+    // Defensive check: verify the token belongs to the user from the JWT payload
+    if (storedToken.userId !== decoded.userId) {
+      throw new UnauthorizedError("Reset token mismatch");
+    }
+
+    // Get user to update password
+    const user = await this.userRepository.findById(decoded.userId);
+    if (!user) {
+      throw new UnauthorizedError("User not found");
+    }
+
+    // Hash new password
+    const hashedPassword = await this.passwordManagerService.toHash(
+      newPassword
+    );
+
+    // Update user password
+    await this.userRepository.update(decoded.userId, {
+      password: hashedPassword,
+    });
+
+    // Mark token as used
+    await this.passwordResetTokenRepository.markAsUsed(storedToken.id);
+
+    // Invalidate all other password reset tokens for this user
+    await this.passwordResetTokenRepository.deleteByUserId(decoded.userId);
   }
 }

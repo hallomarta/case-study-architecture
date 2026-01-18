@@ -17,4 +17,5 @@ export const TYPES = {
   UserRepository: Symbol.for("UserRepository"),
   RefreshTokenRepository: Symbol.for("RefreshTokenRepository"),
   LoginAttemptRepository: Symbol.for("LoginAttemptRepository"),
+  PasswordResetTokenRepository: Symbol.for("PasswordResetTokenRepository"),
 } as const;

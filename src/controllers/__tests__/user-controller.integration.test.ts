@@ -30,6 +30,10 @@ import {
   LoginAttemptRepository,
   LoginAttemptRepositoryImpl,
 } from "../../repositories/login-attempt";
+import {
+  PasswordResetTokenRepository,
+  PasswordResetTokenRepositoryImpl,
+} from "../../repositories/password-reset-token";
 import { errorHandler } from "../../lib/middlewares/error-handler";
 import {
   getTestDataSource,
@@ -60,6 +64,8 @@ describe("UserController Integration Tests", () => {
     process.env.RATE_LIMIT_MAX_ATTEMPTS = "5";
     process.env.RATE_LIMIT_WINDOW_MS = "900000"; // 15 minutes
     process.env.RATE_LIMIT_BLOCK_DURATION_MS = "3600000"; // 1 hour
+    process.env.PASSWORD_RESET_SECRET = "test-password-reset-secret";
+    process.env.PASSWORD_RESET_TOKEN_EXPIRES_IN = "1h";
 
     // Initialize database connection
     dataSource = await getTestDataSource();
@@ -92,6 +98,11 @@ describe("UserController Integration Tests", () => {
     container
       .bind<RateLimitService>(TYPES.RateLimitService)
       .to(RateLimitServiceImpl);
+
+    // Bind PasswordResetTokenRepository
+    container
+      .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
+      .to(PasswordResetTokenRepositoryImpl);
 
     // Bind UserService
     container.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
@@ -1200,6 +1211,245 @@ describe("UserController Integration Tests", () => {
         expect(getProfileResponse.body.firstName).toBe("TrimmedFirstName");
         expect(getProfileResponse.body.lastName).toBe("TrimmedLastName");
       });
+    });
+  });
+
+  describe("POST /users/password-reset/request", () => {
+    it("should return success for valid email (even if user doesn't exist)", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email: "nonexistent@example.com" })
+        .expect(200);
+
+      expect(response.body.message).toContain("password reset link");
+    });
+
+    it("should return success and create token for existing user", async () => {
+      // Register a user first
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send(validRegisterData)
+        .expect(201);
+
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email: validRegisterData.email })
+        .expect(200);
+
+      expect(response.body.message).toContain("password reset link");
+    });
+
+    it("should return 400 for invalid email format", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email: "invalid-email" })
+        .expect(400);
+
+      expect(response.body.error).toBe("Invalid email format");
+    });
+
+    it("should return 400 for missing email", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({})
+        .expect(400);
+
+      expect(response.body.error).toBe("Email is required");
+    });
+
+    it("should normalize email (trim and lowercase)", async () => {
+      // Register a user first
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send(validRegisterData)
+        .expect(201);
+
+      // Request reset with uppercase email
+      await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email: "  TESTUSER@EXAMPLE.COM  " })
+        .expect(200);
+    });
+  });
+
+  describe("POST /users/password-reset/reset", () => {
+    let resetToken: string;
+    let userEmail: string;
+
+    beforeEach(async () => {
+      // Register a user
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send(validRegisterData)
+        .expect(201);
+
+      userEmail = validRegisterData.email;
+
+      // Request password reset to get a token
+      const userService = container.get<UserService>(TYPES.UserService);
+      await userService.requestPasswordReset(userEmail);
+
+      // Get the token from database (for testing purposes)
+      const passwordResetTokenRepository =
+        container.get<PasswordResetTokenRepository>(
+          TYPES.PasswordResetTokenRepository
+        );
+      const userRepository = container.get<UserRepository>(
+        TYPES.UserRepository
+      );
+      const user = await userRepository.findByEmail(userEmail);
+      const storedToken = await passwordResetTokenRepository.findByUserId(
+        user!.id
+      );
+
+      // We need to generate the actual JWT token that matches the hash
+      // In a real scenario, this would be sent via email
+      // For testing, we'll generate it here
+      const resetSecret = process.env.PASSWORD_RESET_SECRET!;
+      resetToken = jwt.sign(
+        { userId: user!.id, email: user!.email },
+        resetSecret,
+        { expiresIn: "1h" }
+      );
+    });
+
+    it("should successfully reset password with valid token", async () => {
+      const newPassword = "NewPassword123";
+
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: resetToken,
+          newPassword: newPassword,
+        })
+        .expect(200);
+
+      expect(response.body.message).toContain("Password has been reset");
+
+      // Verify user can login with new password
+      const loginResponse = await request(app)
+        .post("/partner-app/api/users/login")
+        .send({
+          email: userEmail,
+          password: newPassword,
+        })
+        .expect(200);
+
+      expect(loginResponse.body).toHaveProperty("accessToken");
+      expect(loginResponse.body).toHaveProperty("refreshToken");
+    });
+
+    it("should return 400 for invalid password", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: resetToken,
+          newPassword: "weak",
+        })
+        .expect(400);
+
+      expect(response.body.error).toContain("Password must be at least");
+    });
+
+    it("should return 401 for invalid token", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: "invalid-token",
+          newPassword: "NewPassword123",
+        })
+        .expect(401);
+
+      expect(response.body.error).toBe("Invalid reset token");
+    });
+
+    it("should return 401 for expired token", async () => {
+      // Generate an expired token
+      const resetSecret = process.env.PASSWORD_RESET_SECRET!;
+      const userRepository = container.get<UserRepository>(
+        TYPES.UserRepository
+      );
+      const user = await userRepository.findByEmail(userEmail);
+      const expiredToken = jwt.sign(
+        { userId: user!.id, email: user!.email },
+        resetSecret,
+        { expiresIn: "-1h" } // Expired
+      );
+
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: expiredToken,
+          newPassword: "NewPassword123",
+        })
+        .expect(401);
+
+      expect(response.body.error).toBe("Reset token expired");
+    });
+
+    it("should return 401 when token is already used", async () => {
+      const newPassword = "NewPassword123";
+
+      // Use the token once
+      await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: resetToken,
+          newPassword: newPassword,
+        })
+        .expect(200);
+
+      // Try to use it again
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: resetToken,
+          newPassword: "AnotherPassword123",
+        })
+        .expect(401);
+
+      expect(response.body.error).toBe("Reset token has already been used");
+    });
+
+    it("should return 400 for missing token", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          newPassword: "NewPassword123",
+        })
+        .expect(400);
+
+      expect(response.body.error).toBe("Reset token is required");
+    });
+
+    it("should return 400 for missing password", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: resetToken,
+        })
+        .expect(400);
+
+      expect(response.body.error).toBe("New password is required");
+    });
+
+    it("should invalidate old tokens when new reset is requested", async () => {
+      // Request a new reset (this should invalidate the old token)
+      await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email: userEmail })
+        .expect(200);
+
+      // Old token should no longer work
+      const response = await request(app)
+        .post("/partner-app/api/users/password-reset/reset")
+        .send({
+          token: resetToken,
+          newPassword: "NewPassword123",
+        })
+        .expect(401);
+
+      expect(response.body.error).toBe("Reset token not found");
     });
   });
 });

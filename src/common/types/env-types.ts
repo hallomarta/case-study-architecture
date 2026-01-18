@@ -16,6 +16,8 @@ export interface EnvironmentVariables {
   RATE_LIMIT_MAX_ATTEMPTS?: string;
   RATE_LIMIT_WINDOW_MS?: string;
   RATE_LIMIT_BLOCK_DURATION_MS?: string;
+  PASSWORD_RESET_SECRET?: string;
+  PASSWORD_RESET_TOKEN_EXPIRES_IN?: string;
 }
 
 /**

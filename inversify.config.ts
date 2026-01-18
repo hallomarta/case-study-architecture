@@ -19,6 +19,10 @@ import {
     LoginAttemptRepository,
     LoginAttemptRepositoryImpl,
 } from './src/repositories/login-attempt';
+import {
+    PasswordResetTokenRepository,
+    PasswordResetTokenRepositoryImpl,
+} from './src/repositories/password-reset-token';
 import { TYPES } from './src/common/types';
 
 export const diContainer = new Container();
@@ -37,3 +41,6 @@ diContainer
 diContainer
     .bind<LoginAttemptRepository>(TYPES.LoginAttemptRepository)
     .to(LoginAttemptRepositoryImpl);
+diContainer
+    .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
+    .to(PasswordResetTokenRepositoryImpl);

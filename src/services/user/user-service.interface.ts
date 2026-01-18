@@ -15,4 +15,6 @@ export interface UserService {
   refreshToken(refreshToken: string): Promise<TokenResponseDto>;
   getProfile(userId: string): Promise<PublicUserDto>;
   updateProfile(userId: string, data: UpdateProfileDto): Promise<PublicUserDto>;
+  requestPasswordReset(email: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
 }

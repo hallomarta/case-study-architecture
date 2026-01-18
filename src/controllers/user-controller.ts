@@ -15,6 +15,8 @@ import {
   UpdateProfileDto,
   LoginDto,
   RefreshTokenDto,
+  RequestPasswordResetDto,
+  ResetPasswordDto,
 } from "../dto/user";
 import {
   ValidationError,
@@ -179,6 +181,60 @@ export class UserController extends BaseController {
       }
       if (error instanceof NotFoundError) {
         res.status(404).json({ error: error.message });
+        return;
+      }
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+
+  /**
+   * POST /users/password-reset/request
+   * Request a password reset token
+   */
+  @httpPost("/password-reset/request")
+  async requestPasswordReset(
+    @request() req: Request,
+    @response() res: Response
+  ): Promise<void> {
+    try {
+      const resetData: RequestPasswordResetDto = req.body;
+      await this.userService.requestPasswordReset(resetData.email);
+      // Always return success to prevent user enumeration
+      res.status(200).json({
+        message: "If the email exists, a password reset link has been sent",
+      });
+    } catch (error: unknown) {
+      if (error instanceof ValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+
+  /**
+   * POST /users/password-reset/reset
+   * Reset password using a reset token
+   */
+  @httpPost("/password-reset/reset")
+  async resetPassword(
+    @request() req: Request,
+    @response() res: Response
+  ): Promise<void> {
+    try {
+      const resetData: ResetPasswordDto = req.body;
+      await this.userService.resetPassword(
+        resetData.token,
+        resetData.newPassword
+      );
+      res.status(200).json({ message: "Password has been reset successfully" });
+    } catch (error: unknown) {
+      if (error instanceof ValidationError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      if (error instanceof UnauthorizedError) {
+        res.status(401).json({ error: error.message });
         return;
       }
       res.status(500).json({ error: "Internal server error" });

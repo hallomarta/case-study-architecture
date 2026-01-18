@@ -65,6 +65,44 @@
   4. Server validates refresh token and returns new `accessToken` (same `refreshToken` is returned, no rotation)
   5. New login revokes previous refresh token
 
+## Password Reset Strategy
+
+- **Purpose**: Allow users to reset their passwords securely via email-based token flow
+- **Endpoints**: 
+  - `POST /users/password-reset/request` - Request a password reset token
+  - `POST /users/password-reset/reset` - Reset password using token
+- **Token Generation**: 
+  - JWT tokens with separate secret (`PASSWORD_RESET_SECRET`)
+  - Short expiry (configurable via `PASSWORD_RESET_TOKEN_EXPIRES_IN`, defaults to `1h`)
+  - Payload: `{ userId: string, email: string }`
+  - Algorithm: HS256 (explicitly specified to prevent algorithm confusion)
+- **Token Storage**: 
+  - Tokens are hashed using scrypt (same as passwords) before storing in database
+  - Stored in `password_reset_tokens` table with `userId`, hashed `token`, `expiresAt`, and `usedAt`
+  - Index on `userId` for efficient lookups
+- **Security Measures**:
+  - **User Enumeration Prevention**: Request endpoint always returns success, even if user doesn't exist
+  - **One-Time Use**: Tokens marked as used (`usedAt` timestamp) and cannot be reused
+  - **Token Invalidation**: Old tokens automatically invalidated when new reset is requested
+  - **Expiry Validation**: Checked both in JWT verification and database (`expiresAt` field)
+  - **Hashed Storage**: Tokens stored as hashes prevent database compromise from exposing valid tokens
+  - **Separate Secret**: Prevents password reset token compromise from affecting other JWT tokens
+  - **Timing Attack Prevention**: Token comparison uses hashed storage with timing-safe comparison
+- **Password Validation**: Uses existing `PasswordValidator` to ensure new password meets security requirements
+- **Flow**:
+  1. User requests password reset via `POST /users/password-reset/request` with email
+  2. System generates JWT reset token, hashes it, and stores in database
+  3. Old reset tokens for user are invalidated
+  4. In production, token would be sent via email (not implemented in this endpoint structure)
+  5. User submits token and new password via `POST /users/password-reset/reset`
+  6. System validates token (JWT verification + database lookup + expiry check + usage check)
+  7. System hashes new password and updates user record
+  8. Token is marked as used and all tokens for user are invalidated
+- **Error Handling**:
+  - `ValidationError` (400): Invalid email format, missing fields, weak password
+  - `UnauthorizedError` (401): Invalid, expired, or already-used token
+- **Cleanup**: Expired tokens can be cleaned up via `deleteExpired()` method
+
 ## Rate Limiting Strategy
 
 - **Purpose**: Protect login endpoint against brute force attacks
