@@ -1,4 +1,6 @@
 import { json } from "body-parser";
+import cors from "cors";
+import express from "express";
 
 import "reflect-metadata";
 import dotenv from "dotenv";
@@ -8,7 +10,7 @@ import swaggerUi from "swagger-ui-express";
 
 import { diContainer } from "../inversify.config";
 import { errorHandler } from "./lib/middlewares/error-handler";
-import { getEnvVar, TYPES } from "./common/types";
+import { getEnvVar, TYPES, validateEnvironment } from "./common/types";
 import { User } from "./entities/user";
 import { RefreshToken } from "./entities/refresh-token";
 import { LoginAttempt } from "./entities/login-attempt";
@@ -46,6 +48,9 @@ async function initializeDatabase(): Promise<DataSource> {
 
 (async (): Promise<void> => {
   try {
+    // Validate environment variables before starting
+    validateEnvironment();
+
     // Initialize database connection before starting server
     await initializeDatabase();
 
@@ -54,6 +59,18 @@ async function initializeDatabase(): Promise<DataSource> {
     });
     app.setConfig((app): void => {
       app.use(json());
+      // CORS configuration
+      const allowedOrigins = getEnvVar("ALLOWED_ORIGINS");
+      app.use(
+        cors({
+          origin: allowedOrigins
+            ? allowedOrigins.split(",").map((origin) => origin.trim())
+            : "*", // Allow all origins in development, restrict in production
+          credentials: true,
+          methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+          allowedHeaders: ["Content-Type", "Authorization"],
+        })
+      );
     });
 
     app.setErrorConfig((app): void => {
@@ -64,10 +81,12 @@ async function initializeDatabase(): Promise<DataSource> {
 
     // Swagger UI setup - accessible at /api-docs
     // Set up after server is built to avoid type conflicts
+    // Type assertion needed due to swagger-ui-express type incompatibility with inversify-express-utils
+    // The middleware functions are compatible at runtime, but TypeScript types don't align
     server.use(
       "/api-docs",
-      swaggerUi.serve as any,
-      swaggerUi.setup(swaggerSpec) as any
+      swaggerUi.serve as unknown as express.RequestHandler,
+      swaggerUi.setup(swaggerSpec) as unknown as express.RequestHandler
     );
 
     const PORT: number = parseInt(getEnvVar("PORT") || "9000", 10);

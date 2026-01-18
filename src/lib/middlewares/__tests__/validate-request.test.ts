@@ -128,4 +128,45 @@ describe("validateRequest middleware", () => {
       "test@example.com"
     );
   });
+
+  describe("error handling edge cases", () => {
+    it("should handle validation errors without constraints", async () => {
+      // Use a DTO that might produce errors without constraints
+      // We'll test with invalid data that class-validator might handle differently
+      mockRequest.body = {
+        email: null, // Invalid type
+        password: null,
+        firstName: null,
+        lastName: null,
+      };
+
+      const middleware = validateRequest(RegisterUserDto);
+      await middleware(
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      // Should call next with ValidationError
+      expect(mockNext).toHaveBeenCalledWith(expect.any(ValidationError));
+    });
+
+    it("should handle errors during validation process", async () => {
+      // Test with circular reference or other problematic data
+      const circularData: any = { email: "test@example.com" };
+      circularData.self = circularData; // Create circular reference
+
+      mockRequest.body = circularData;
+
+      const middleware = validateRequest(RegisterUserDto);
+      await middleware(
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      // Should handle gracefully
+      expect(mockNext).toHaveBeenCalled();
+    });
+  });
 });

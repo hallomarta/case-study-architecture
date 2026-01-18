@@ -11,7 +11,18 @@ const scryptAsync = promisify<Buffer, Buffer, number, Buffer>(scrypt);
  */
 @injectable()
 export class PasswordManagerServiceImpl implements PasswordManagerService {
+  /**
+   * Key length for scrypt hash output (64 bytes = 512 bits)
+   * 512-bit hashes provide strong security even against future quantum computing threats
+   * This is double the recommended minimum (256 bits) for additional security margin
+   */
   private readonly KEY_LENGTH = 64;
+
+  /**
+   * Salt length for password hashing (32 bytes = 256 bits)
+   * 256-bit salts ensure sufficient entropy to prevent rainbow table attacks
+   * Each password gets a unique random salt, making pre-computed hash tables useless
+   */
   private readonly SALT_LENGTH = 32;
 
   async toHash(password: string): Promise<string> {

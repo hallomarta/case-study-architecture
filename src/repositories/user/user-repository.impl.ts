@@ -4,6 +4,7 @@ import { User } from "../../entities/user";
 import { CreateUserDto, UpdateUserDto } from "../../dto/user";
 import { UserRepository } from "./user-repository.interface";
 import { TYPES } from "../../common/types";
+import { ConflictError, NotFoundError } from "../../common/errors";
 
 /**
  * PostgreSQL unique constraint violation error code
@@ -60,7 +61,9 @@ export class UserRepositoryImpl implements UserRepository {
       return await repository.save(user);
     } catch (error: unknown) {
       if (isUniqueConstraintError(error)) {
-        throw new Error(`User with email ${userData.email} already exists`);
+        throw new ConflictError(
+          `User with email ${userData.email} already exists`
+        );
       }
       throw error;
     }
@@ -69,19 +72,27 @@ export class UserRepositoryImpl implements UserRepository {
   /**
    * Updates an existing user in the database
    * @param id - The UUID of the user to update
-   * @param userData - The fields to update (firstName and/or lastName)
+   * @param userData - The fields to update (firstName and/or lastName, or password)
    * @returns The updated user entity
-   * @throws Error if user with the given ID is not found
+   * @throws NotFoundError if user with the given ID is not found
    */
   async update(id: string, userData: UpdateUserDto): Promise<User> {
     const repository = this.dataSource.getRepository(User);
-    const user = await this.findById(id);
 
-    if (!user) {
-      throw new Error(`User with id ${id} not found`);
+    // Use TypeORM's update method for better type safety and performance
+    const result = await repository.update(id, userData);
+
+    if (result.affected === 0) {
+      throw new NotFoundError(`User with id ${id} not found`);
     }
 
-    Object.assign(user, userData);
-    return await repository.save(user);
+    // Fetch and return the updated user
+    const updatedUser = await this.findById(id);
+    if (!updatedUser) {
+      // This should never happen, but handle it defensively
+      throw new NotFoundError(`User with id ${id} not found after update`);
+    }
+
+    return updatedUser;
   }
 }

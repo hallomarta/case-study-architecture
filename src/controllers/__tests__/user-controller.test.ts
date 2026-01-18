@@ -5,6 +5,7 @@ import request from "supertest";
 import * as jwt from "jsonwebtoken";
 import { json } from "body-parser";
 import { Express } from "express";
+import { DataSource } from "typeorm";
 import "../user-controller";
 import { errorHandler } from "../../lib/middlewares/error-handler";
 import { UserService } from "../../services/user";
@@ -75,7 +76,14 @@ describe("UserController", () => {
       recordSuccessfulAttempt: jest.fn().mockResolvedValue(undefined),
     };
 
+    // Create mock DataSource for BaseController
+    const mockDataSource = {
+      isInitialized: true,
+      query: jest.fn().mockResolvedValue([{ "?column?": 1 }]),
+    } as unknown as DataSource;
+
     // Bind mock services
+    container.bind<DataSource>(TYPES.DB).toConstantValue(mockDataSource);
     container
       .bind<UserService>(TYPES.UserService)
       .toConstantValue(mockUserService);
@@ -143,7 +151,9 @@ describe("UserController", () => {
         .send(validRegisterData)
         .expect(400);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "ValidationError" },
+      });
     });
 
     it("should return 409 for conflict errors (duplicate email)", async () => {
@@ -157,7 +167,9 @@ describe("UserController", () => {
         .send(validRegisterData)
         .expect(409);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "ConflictError" },
+      });
     });
 
     it("should return 500 for unexpected errors", async () => {
@@ -168,7 +180,12 @@ describe("UserController", () => {
         .send(validRegisterData)
         .expect(500);
 
-      expect(response.body).toEqual({ error: "Internal server error" });
+      expect(response.body).toEqual({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     });
 
     it("should handle missing request body", async () => {
@@ -176,6 +193,43 @@ describe("UserController", () => {
       const response = await request(app)
         .post("/partner-app/api/users/register")
         .send({})
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
+      expect(mockUserService.register).not.toHaveBeenCalled();
+    });
+
+    it("should handle very long input strings (boundary testing)", async () => {
+      const longString = "a".repeat(1000);
+      const longEmail = longString + "@example.com";
+      const longData = {
+        email: longEmail,
+        password: "ValidPass123",
+        firstName: longString,
+        lastName: longString,
+      };
+
+      // Should be caught by validation middleware
+      const response = await request(app)
+        .post("/partner-app/api/users/register")
+        .send(longData)
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
+      expect(mockUserService.register).not.toHaveBeenCalled();
+    });
+
+    it("should handle invalid data types in request body", async () => {
+      const invalidData = {
+        email: 123, // Should be string
+        password: true, // Should be string
+        firstName: null,
+        lastName: undefined,
+      };
+
+      const response = await request(app)
+        .post("/partner-app/api/users/register")
+        .send(invalidData)
         .expect(400);
 
       expect(response.body).toHaveProperty("error");
@@ -219,7 +273,9 @@ describe("UserController", () => {
         .send(loginData)
         .expect(400);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "ValidationError" },
+      });
     });
 
     it("should return 401 for invalid credentials", async () => {
@@ -233,7 +289,9 @@ describe("UserController", () => {
         .send(loginData)
         .expect(401);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "UnauthorizedError" },
+      });
     });
 
     it("should return 500 for unexpected errors", async () => {
@@ -246,7 +304,12 @@ describe("UserController", () => {
         .send(loginData)
         .expect(500);
 
-      expect(response.body).toEqual({ error: "Internal server error" });
+      expect(response.body).toEqual({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     });
 
     it("should handle missing email or password", async () => {
@@ -295,7 +358,9 @@ describe("UserController", () => {
         .send(refreshData)
         .expect(400);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "ValidationError" },
+      });
     });
 
     it("should return 401 for invalid or expired refresh token", async () => {
@@ -309,7 +374,9 @@ describe("UserController", () => {
         .send(refreshData)
         .expect(401);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "UnauthorizedError" },
+      });
     });
 
     it("should return 500 for unexpected errors", async () => {
@@ -322,7 +389,12 @@ describe("UserController", () => {
         .send(refreshData)
         .expect(500);
 
-      expect(response.body).toEqual({ error: "Internal server error" });
+      expect(response.body).toEqual({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     });
 
     it("should handle missing refresh token", async () => {
@@ -334,6 +406,15 @@ describe("UserController", () => {
 
       expect(response.body).toHaveProperty("error");
       expect(mockUserService.refreshToken).not.toHaveBeenCalled();
+    });
+
+    it("should handle malformed request body", async () => {
+      const response = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send("not-json")
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
     });
   });
 
@@ -435,7 +516,9 @@ describe("UserController", () => {
         .set("Authorization", `Bearer ${token}`)
         .expect(400);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "ValidationError" },
+      });
     });
 
     it("should return 404 when user is not found", async () => {
@@ -450,7 +533,9 @@ describe("UserController", () => {
         .set("Authorization", `Bearer ${token}`)
         .expect(404);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "NotFoundError" },
+      });
     });
 
     it("should return 500 when JWT_SECRET is not set", async () => {
@@ -471,6 +556,19 @@ describe("UserController", () => {
       if (originalSecret) {
         process.env.JWT_SECRET = originalSecret;
       }
+    });
+
+    it("should handle very long userId in token", async () => {
+      const longUserId = "a".repeat(500);
+      const token = generateToken(longUserId, mockPublicUser.email);
+      mockUserService.getProfile.mockResolvedValue(mockPublicUser);
+
+      const response = await request(app)
+        .get("/partner-app/api/users/profile")
+        .set("Authorization", `Bearer ${token}`)
+        .expect(200);
+
+      expect(response.body).toBeDefined();
     });
   });
 
@@ -596,7 +694,9 @@ describe("UserController", () => {
         .send({})
         .expect(400);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "ValidationError" },
+      });
     });
 
     it("should return 404 when user is not found", async () => {
@@ -612,7 +712,9 @@ describe("UserController", () => {
         .send(updateData)
         .expect(404);
 
-      expect(response.body).toEqual({ error: errorMessage });
+      expect(response.body).toEqual({
+        error: { message: errorMessage, code: "NotFoundError" },
+      });
     });
 
     it("should return 500 for unexpected errors", async () => {
@@ -627,7 +729,46 @@ describe("UserController", () => {
         .send(updateData)
         .expect(500);
 
-      expect(response.body).toEqual({ error: "Internal server error" });
+      expect(response.body).toEqual({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
+    });
+
+    it("should handle very long firstName and lastName", async () => {
+      const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+      const longString = "a".repeat(200);
+      const longUpdateData: UpdateProfileDto = {
+        firstName: longString,
+        lastName: longString,
+      };
+
+      // Should be caught by validation middleware
+      const response = await request(app)
+        .put("/partner-app/api/users/profile")
+        .set("Authorization", `Bearer ${token}`)
+        .send(longUpdateData)
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
+    });
+
+    it("should handle invalid data types in update request", async () => {
+      const token = generateToken(mockPublicUser.id, mockPublicUser.email);
+      const invalidData = {
+        firstName: 123, // Should be string
+        lastName: true, // Should be string
+      };
+
+      const response = await request(app)
+        .put("/partner-app/api/users/profile")
+        .set("Authorization", `Bearer ${token}`)
+        .send(invalidData)
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
     });
   });
 });

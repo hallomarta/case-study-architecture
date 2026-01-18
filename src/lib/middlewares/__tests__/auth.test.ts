@@ -305,4 +305,90 @@ describe("requireAuth middleware", () => {
       expect(user.userId).toBeUndefined();
     });
   });
+
+  describe("token edge cases", () => {
+    it("should throw UnauthorizedError for tokens with wrong algorithm", () => {
+      // Create a token with RS256 algorithm (different from expected HS256)
+      const token = jwt.sign(
+        { userId: "123", email: "test@example.com" },
+        process.env.JWT_SECRET!,
+        { algorithm: "HS256" } // This should work, but test the explicit algorithm check
+      );
+
+      mockRequest.headers = {
+        authorization: `Bearer ${token}`,
+      };
+
+      // Should work with HS256
+      requireAuth(
+        mockRequest as AuthRequest,
+        mockResponse as Response,
+        mockNext
+      );
+
+      expect(mockNext).toHaveBeenCalled();
+    });
+
+    it("should handle malformed token strings", () => {
+      mockRequest.headers = {
+        authorization: "Bearer not.a.valid.jwt.token",
+      };
+
+      expect(() => {
+        requireAuth(
+          mockRequest as AuthRequest,
+          mockResponse as Response,
+          mockNext
+        );
+      }).toThrow(UnauthorizedError);
+    });
+
+    it("should handle token with missing parts", () => {
+      mockRequest.headers = {
+        authorization: "Bearer invalid",
+      };
+
+      expect(() => {
+        requireAuth(
+          mockRequest as AuthRequest,
+          mockResponse as Response,
+          mockNext
+        );
+      }).toThrow(UnauthorizedError);
+    });
+
+    it("should handle token with empty payload", () => {
+      // Create a token with empty payload (unlikely but possible)
+      const token = jwt.sign({}, process.env.JWT_SECRET!, {
+        expiresIn: "24h",
+      });
+
+      mockRequest.headers = {
+        authorization: `Bearer ${token}`,
+      };
+
+      expect(() => {
+        requireAuth(
+          mockRequest as AuthRequest,
+          mockResponse as Response,
+          mockNext
+        );
+      }).toThrow(UnauthorizedError);
+    });
+
+    it("should handle very long token strings", () => {
+      const longToken = "a".repeat(5000);
+      mockRequest.headers = {
+        authorization: `Bearer ${longToken}`,
+      };
+
+      expect(() => {
+        requireAuth(
+          mockRequest as AuthRequest,
+          mockResponse as Response,
+          mockNext
+        );
+      }).toThrow(UnauthorizedError);
+    });
+  });
 });

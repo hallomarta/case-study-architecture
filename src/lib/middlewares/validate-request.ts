@@ -36,6 +36,11 @@ export function validateRequest<T extends object>(dtoClass: new () => T) {
       }
 
       // Attach validated and transformed DTO to request body
+      // Type assertion pattern: `as unknown as Request["body"]` is necessary because:
+      // 1. Express Request.body is typed as `any` by default
+      // 2. class-transformer's plainToInstance returns the DTO type
+      // 3. We need to assert the DTO type is compatible with Request["body"]
+      // This is a common pattern in Express middleware when transforming request bodies
       req.body = dto as unknown as Request["body"];
 
       next();

@@ -18,6 +18,7 @@ export interface EnvironmentVariables {
   RATE_LIMIT_BLOCK_DURATION_MS?: string;
   PASSWORD_RESET_SECRET?: string;
   PASSWORD_RESET_TOKEN_EXPIRES_IN?: string;
+  ALLOWED_ORIGINS?: string;
 }
 
 /**
@@ -36,4 +37,54 @@ export function getRequiredEnvVar(key: keyof EnvironmentVariables): string {
     throw new Error(`${key} environment variable is not set`);
   }
   return value;
+}
+
+/**
+ * Validates that all required environment variables are set
+ * Throws an error with details about missing variables if any are missing
+ */
+export function validateEnvironment(): void {
+  const required: Array<keyof EnvironmentVariables> = [
+    "JWT_SECRET",
+    "JWT_REFRESH_SECRET",
+    "PASSWORD_RESET_SECRET",
+    "DATABASE_PASSWORD",
+  ];
+
+  const missing: string[] = [];
+
+  for (const key of required) {
+    const value = getEnvVar(key);
+    if (!value || value.trim().length === 0) {
+      missing.push(key);
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required environment variables: ${missing.join(", ")}`
+    );
+  }
+
+  // Validate JWT secrets are strong enough
+  const jwtSecret = getEnvVar("JWT_SECRET");
+  if (jwtSecret && jwtSecret.length < 32) {
+    throw new Error(
+      "JWT_SECRET must be at least 32 characters long for security"
+    );
+  }
+
+  const refreshSecret = getEnvVar("JWT_REFRESH_SECRET");
+  if (refreshSecret && refreshSecret.length < 32) {
+    throw new Error(
+      "JWT_REFRESH_SECRET must be at least 32 characters long for security"
+    );
+  }
+
+  const resetSecret = getEnvVar("PASSWORD_RESET_SECRET");
+  if (resetSecret && resetSecret.length < 32) {
+    throw new Error(
+      "PASSWORD_RESET_SECRET must be at least 32 characters long for security"
+    );
+  }
 }

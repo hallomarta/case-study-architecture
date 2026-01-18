@@ -4,7 +4,12 @@ import {
   UnauthorizedError,
   NotFoundError,
   ConflictError,
+  TooManyRequestsError,
 } from "../../common/errors";
+import {
+  ErrorResponse,
+  RateLimitErrorResponse,
+} from "../../common/types/error-response.types";
 
 /**
  * Centralized error handler middleware
@@ -37,17 +42,37 @@ export const errorHandler = (
   } else if (err instanceof ConflictError) {
     statusCode = 409;
     errorCode = "ConflictError";
+  } else if (err instanceof TooManyRequestsError) {
+    statusCode = 429;
+    errorCode = "TooManyRequestsError";
   } else {
     // Generic error - 500 Internal Server Error
     statusCode = 500;
     errorCode = err.name !== "Error" ? err.name : undefined;
   }
 
+  // Build response object
+  let response: ErrorResponse | RateLimitErrorResponse;
+
+  if (err instanceof TooManyRequestsError && err.retryAfter) {
+    // Rate limit error with retryAfter
+    response = {
+      error: {
+        message: err.message || "Internal server error",
+        ...(errorCode && { code: errorCode }),
+        retryAfter: Math.ceil(err.retryAfter),
+      },
+    };
+  } else {
+    // Standard error response
+    response = {
+      error: {
+        message: err.message || "Internal server error",
+        ...(errorCode && { code: errorCode }),
+      },
+    };
+  }
+
   // Return consistent error response format
-  res.status(statusCode).json({
-    error: {
-      message: err.message || "Internal server error",
-      ...(errorCode && { code: errorCode }),
-    },
-  });
+  res.status(statusCode).json(response);
 };

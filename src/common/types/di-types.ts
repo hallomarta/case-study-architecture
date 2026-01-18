@@ -5,10 +5,8 @@
 export const TYPES = {
   // Infrastructure
   DB: Symbol.for("DB"),
-  producer: Symbol.for("producer"),
 
   // Services
-  ExampleService: Symbol.for("ExampleService"),
   UserService: Symbol.for("UserService"),
   PasswordManagerService: Symbol.for("PasswordManagerService"),
   RateLimitService: Symbol.for("RateLimitService"),

@@ -94,8 +94,11 @@ describe("rateLimitLogin middleware", () => {
 
       expect(mockResponse.status).toHaveBeenCalledWith(429);
       expect(mockResponse.json).toHaveBeenCalledWith({
-        error: "Too many login attempts. Please try again later.",
-        retryAfter: 3600,
+        error: {
+          message: "Too many login attempts. Please try again later.",
+          code: "TooManyRequestsError",
+          retryAfter: 3600,
+        },
       });
       expect(mockNext).not.toHaveBeenCalled();
     });
@@ -115,7 +118,10 @@ describe("rateLimitLogin middleware", () => {
 
       expect(mockResponse.status).toHaveBeenCalledWith(429);
       expect(mockResponse.json).toHaveBeenCalledWith({
-        error: "Too many login attempts. Please try again later.",
+        error: {
+          message: "Too many login attempts. Please try again later.",
+          code: "TooManyRequestsError",
+        },
       });
     });
   });
@@ -207,6 +213,85 @@ describe("rateLimitLogin middleware", () => {
       );
 
       expect(diContainer.get).toHaveBeenCalledWith(TYPES.RateLimitService);
+    });
+  });
+
+  describe("edge cases", () => {
+    it("should handle rate limit service throwing non-TooManyRequestsError", async () => {
+      mockRequest.body = { email: "test@example.com" };
+      const unexpectedError = new Error("Unexpected service error");
+      mockRateLimitService.checkRateLimit.mockRejectedValue(unexpectedError);
+
+      await rateLimitLogin(
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      expect(mockNext).toHaveBeenCalledWith(unexpectedError);
+      expect(mockResponse.status).not.toHaveBeenCalled();
+    });
+
+    it("should handle container get() failures", async () => {
+      mockRequest.body = { email: "test@example.com" };
+      (diContainer.get as jest.Mock).mockImplementation(() => {
+        throw new Error("Container error");
+      });
+
+      await rateLimitLogin(
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      expect(mockNext).toHaveBeenCalled();
+      const callArg = (mockNext as jest.Mock).mock.calls[0][0];
+      expect(callArg).toBeInstanceOf(Error);
+    });
+
+    it("should handle concurrent rate limit checks", async () => {
+      mockRequest.body = { email: "test@example.com" };
+      mockRateLimitService.checkRateLimit.mockResolvedValue(undefined);
+
+      // Simulate concurrent calls
+      const promises = [
+        rateLimitLogin(
+          mockRequest as Request,
+          mockResponse as Response,
+          mockNext
+        ),
+        rateLimitLogin(
+          mockRequest as Request,
+          mockResponse as Response,
+          mockNext
+        ),
+        rateLimitLogin(
+          mockRequest as Request,
+          mockResponse as Response,
+          mockNext
+        ),
+      ];
+
+      await Promise.all(promises);
+
+      expect(mockRateLimitService.checkRateLimit).toHaveBeenCalledTimes(3);
+      expect(mockNext).toHaveBeenCalledTimes(3);
+    });
+
+    it("should handle email with leading/trailing whitespace", async () => {
+      mockRequest.body = { email: "  test@example.com  " };
+      mockRateLimitService.checkRateLimit.mockResolvedValue(undefined);
+
+      await rateLimitLogin(
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      // Email should be passed as-is to service (normalization happens in service)
+      expect(mockRateLimitService.checkRateLimit).toHaveBeenCalledWith(
+        "  test@example.com  "
+      );
     });
   });
 });

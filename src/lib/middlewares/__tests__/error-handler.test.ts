@@ -5,6 +5,7 @@ import {
   UnauthorizedError,
   NotFoundError,
   ConflictError,
+  TooManyRequestsError,
 } from "../../../common/errors";
 
 describe("errorHandler middleware", () => {
@@ -109,6 +110,75 @@ describe("errorHandler middleware", () => {
         },
       });
       expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should map TooManyRequestsError to 429 with correct response format", () => {
+      const error = new TooManyRequestsError(
+        "Too many login attempts. Please try again later."
+      );
+
+      errorHandler(
+        error,
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      expect(statusMock).toHaveBeenCalledWith(429);
+      expect(jsonMock).toHaveBeenCalledWith({
+        error: {
+          message: "Too many login attempts. Please try again later.",
+          code: "TooManyRequestsError",
+        },
+      });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should map TooManyRequestsError to 429 with retryAfter when provided", () => {
+      const error = new TooManyRequestsError(
+        "Too many login attempts. Please try again later.",
+        3600
+      );
+
+      errorHandler(
+        error,
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      expect(statusMock).toHaveBeenCalledWith(429);
+      expect(jsonMock).toHaveBeenCalledWith({
+        error: {
+          message: "Too many login attempts. Please try again later.",
+          code: "TooManyRequestsError",
+          retryAfter: 3600,
+        },
+      });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should round up retryAfter to nearest integer", () => {
+      const error = new TooManyRequestsError(
+        "Too many login attempts. Please try again later.",
+        3600.7
+      );
+
+      errorHandler(
+        error,
+        mockRequest as Request,
+        mockResponse as Response,
+        mockNext
+      );
+
+      expect(statusMock).toHaveBeenCalledWith(429);
+      expect(jsonMock).toHaveBeenCalledWith({
+        error: {
+          message: "Too many login attempts. Please try again later.",
+          code: "TooManyRequestsError",
+          retryAfter: 3601,
+        },
+      });
     });
   });
 

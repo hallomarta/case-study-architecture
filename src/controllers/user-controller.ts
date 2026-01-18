@@ -8,6 +8,7 @@ import {
   request,
   response,
 } from "inversify-express-utils";
+import { DataSource } from "typeorm";
 import { BaseController } from "../lib/base-controller";
 import { UserService } from "../services/user";
 import {
@@ -33,10 +34,12 @@ import { TYPES } from "../common/types";
 @controller("/users")
 export class UserController extends BaseController {
   constructor(
+    @inject(TYPES.DB)
+    dataSource: DataSource,
     @inject(TYPES.UserService)
     private userService: UserService
   ) {
-    super();
+    super(dataSource);
   }
 
   /**
@@ -105,14 +108,23 @@ export class UserController extends BaseController {
       res.status(201).json(user);
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
       if (error instanceof ConflictError) {
-        res.status(409).json({ error: error.message });
+        res.status(409).json({
+          error: { message: error.message, code: "ConflictError" },
+        });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 
@@ -188,11 +200,15 @@ export class UserController extends BaseController {
       res.status(200).json(tokens);
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
       if (error instanceof UnauthorizedError) {
-        res.status(401).json({ error: error.message });
+        res.status(401).json({
+          error: { message: error.message, code: "UnauthorizedError" },
+        });
         return;
       }
       if (error instanceof TooManyRequestsError) {
@@ -200,12 +216,20 @@ export class UserController extends BaseController {
           ? Math.ceil(error.retryAfter)
           : undefined;
         res.status(429).json({
-          error: error.message,
-          ...(retryAfter && { retryAfter }),
+          error: {
+            message: error.message,
+            code: "TooManyRequestsError",
+            ...(retryAfter && { retryAfter }),
+          },
         });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 
@@ -270,14 +294,23 @@ export class UserController extends BaseController {
       res.status(200).json(tokens);
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
       if (error instanceof UnauthorizedError) {
-        res.status(401).json({ error: error.message });
+        res.status(401).json({
+          error: { message: error.message, code: "UnauthorizedError" },
+        });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 
@@ -338,14 +371,23 @@ export class UserController extends BaseController {
       res.status(200).json(profile);
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
       if (error instanceof NotFoundError) {
-        res.status(404).json({ error: error.message });
+        res.status(404).json({
+          error: { message: error.message, code: "NotFoundError" },
+        });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 
@@ -427,14 +469,23 @@ export class UserController extends BaseController {
       res.status(200).json(updatedProfile);
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
       if (error instanceof NotFoundError) {
-        res.status(404).json({ error: error.message });
+        res.status(404).json({
+          error: { message: error.message, code: "NotFoundError" },
+        });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 
@@ -491,10 +542,17 @@ export class UserController extends BaseController {
       });
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 
@@ -560,14 +618,23 @@ export class UserController extends BaseController {
       res.status(200).json({ message: "Password has been reset successfully" });
     } catch (error: unknown) {
       if (error instanceof ValidationError) {
-        res.status(400).json({ error: error.message });
+        res.status(400).json({
+          error: { message: error.message, code: "ValidationError" },
+        });
         return;
       }
       if (error instanceof UnauthorizedError) {
-        res.status(401).json({ error: error.message });
+        res.status(401).json({
+          error: { message: error.message, code: "UnauthorizedError" },
+        });
         return;
       }
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({
+        error: {
+          message: "Internal server error",
+          code: "InternalServerError",
+        },
+      });
     }
   }
 }

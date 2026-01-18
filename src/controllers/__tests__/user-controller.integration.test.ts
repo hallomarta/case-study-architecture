@@ -1452,4 +1452,219 @@ describe("UserController Integration Tests", () => {
       expect(response.body.error).toBe("Reset token not found");
     });
   });
+
+  describe("integration edge cases", () => {
+    it("should handle concurrent user registrations with same email", async () => {
+      const email = `concurrent${Date.now()}@example.com`;
+      const registerData: RegisterUserDto = {
+        email,
+        password: "ValidPass123",
+        firstName: "John",
+        lastName: "Doe",
+      };
+
+      // Attempt concurrent registrations
+      const promises = [
+        request(app).post("/partner-app/api/users/register").send(registerData),
+        request(app).post("/partner-app/api/users/register").send(registerData),
+        request(app).post("/partner-app/api/users/register").send(registerData),
+      ];
+
+      const results = await Promise.allSettled(promises);
+
+      // One should succeed, others should fail with 409
+      const successCount = results.filter(
+        (r) => r.status === "fulfilled" && r.value.status === 201
+      ).length;
+      const conflictCount = results.filter(
+        (r) => r.status === "fulfilled" && r.value.status === 409
+      ).length;
+
+      expect(successCount).toBe(1);
+      expect(conflictCount).toBeGreaterThan(0);
+    });
+
+    it("should handle rapid login attempts (rate limiting)", async () => {
+      const email = `ratelimit${Date.now()}@example.com`;
+      const password = "ValidPass123";
+
+      // Register user first
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email,
+          password,
+          firstName: "John",
+          lastName: "Doe",
+        })
+        .expect(201);
+
+      // Make multiple failed login attempts rapidly
+      const failedAttempts = Array.from({ length: 6 }, () =>
+        request(app).post("/partner-app/api/users/login").send({
+          email,
+          password: "wrongpassword",
+        })
+      );
+
+      const results = await Promise.allSettled(failedAttempts);
+
+      // Last attempt should be rate limited
+      const lastResult = results[results.length - 1];
+      if (lastResult.status === "fulfilled") {
+        expect(lastResult.value.status).toBe(429);
+        expect(lastResult.value.body).toHaveProperty("error");
+      }
+    });
+
+    it("should handle token expiry scenarios", async () => {
+      const email = `tokenexpiry${Date.now()}@example.com`;
+      const password = "ValidPass123";
+
+      // Register and login
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email,
+          password,
+          firstName: "John",
+          lastName: "Doe",
+        })
+        .expect(201);
+
+      const loginResponse = await request(app)
+        .post("/partner-app/api/users/login")
+        .send({ email, password })
+        .expect(200);
+
+      const { accessToken, refreshToken } = loginResponse.body;
+
+      // Access token should work initially
+      await request(app)
+        .get("/partner-app/api/users/profile")
+        .set("Authorization", `Bearer ${accessToken}`)
+        .expect(200);
+
+      // Refresh token should work
+      const refreshResponse = await request(app)
+        .post("/partner-app/api/users/refresh")
+        .send({ refreshToken })
+        .expect(200);
+
+      expect(refreshResponse.body).toHaveProperty("accessToken");
+      expect(refreshResponse.body).toHaveProperty("refreshToken");
+    });
+
+    it("should handle password reset flow edge cases", async () => {
+      const email = `resetflow${Date.now()}@example.com`;
+      const password = "ValidPass123";
+
+      // Register user
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email,
+          password,
+          firstName: "John",
+          lastName: "Doe",
+        })
+        .expect(201);
+
+      // Request password reset
+      await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email })
+        .expect(200);
+
+      // Request again (should invalidate first token)
+      await request(app)
+        .post("/partner-app/api/users/password-reset/request")
+        .send({ email })
+        .expect(200);
+
+      // Login to verify password still works
+      await request(app)
+        .post("/partner-app/api/users/login")
+        .send({ email, password })
+        .expect(200);
+    });
+
+    it("should handle database constraint violations", async () => {
+      const email = `constraint${Date.now()}@example.com`;
+
+      // Register user
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email,
+          password: "ValidPass123",
+          firstName: "John",
+          lastName: "Doe",
+        })
+        .expect(201);
+
+      // Try to register again with same email (should fail)
+      const response = await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email,
+          password: "ValidPass123",
+          firstName: "Jane",
+          lastName: "Smith",
+        })
+        .expect(409);
+
+      expect(response.body.error).toHaveProperty("message");
+      expect(response.body.error.message).toContain("already exists");
+    });
+
+    it("should handle refresh token scenarios", async () => {
+      const email = `refreshtoken${Date.now()}@example.com`;
+      const password = "ValidPass123";
+
+      // Register and login
+      await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email,
+          password,
+          firstName: "John",
+          lastName: "Doe",
+        })
+        .expect(201);
+
+      const loginResponse = await request(app)
+        .post("/partner-app/api/users/login")
+        .send({ email, password })
+        .expect(200);
+
+      const { refreshToken } = loginResponse.body;
+
+      // Refresh multiple times (should work)
+      for (let i = 0; i < 3; i++) {
+        const refreshResponse = await request(app)
+          .post("/partner-app/api/users/refresh")
+          .send({ refreshToken })
+          .expect(200);
+
+        expect(refreshResponse.body).toHaveProperty("accessToken");
+        expect(refreshResponse.body.refreshToken).toBe(refreshToken);
+      }
+    });
+
+    it("should handle very long input strings", async () => {
+      const longString = "a".repeat(1000);
+      const response = await request(app)
+        .post("/partner-app/api/users/register")
+        .send({
+          email: `${longString}@example.com`,
+          password: "ValidPass123",
+          firstName: longString,
+          lastName: longString,
+        })
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error");
+    });
+  });
 });

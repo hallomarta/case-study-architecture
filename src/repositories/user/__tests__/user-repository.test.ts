@@ -24,6 +24,7 @@ describe("UserRepository", () => {
       findOne: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
+      update: jest.fn(),
     } as unknown as jest.Mocked<Repository<User>>;
 
     // Create mock data source
@@ -177,21 +178,19 @@ describe("UserRepository", () => {
         updatedAt: new Date("2024-01-02"),
       };
 
-      mockRepository.findOne.mockResolvedValue(mockUser);
-      mockRepository.save.mockResolvedValue(updatedUser);
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
 
       const result = await userRepository.update(mockUser.id, updateUserDto);
 
       expect(result).toEqual(updatedUser);
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        updateUserDto
+      );
       expect(mockRepository.findOne).toHaveBeenCalledWith({
         where: { id: mockUser.id },
       });
-      expect(mockRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ...mockUser,
-          ...updateUserDto,
-        })
-      );
     });
 
     it("should update only firstName when only firstName is provided", async () => {
@@ -203,13 +202,17 @@ describe("UserRepository", () => {
         firstName: "NewFirstName",
       };
 
-      mockRepository.findOne.mockResolvedValue(mockUser);
-      mockRepository.save.mockResolvedValue(updatedUser);
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
 
       const result = await userRepository.update(mockUser.id, partialUpdate);
 
       expect(result.firstName).toBe("NewFirstName");
       expect(result.lastName).toBe(mockUser.lastName);
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        partialUpdate
+      );
     });
 
     it("should update only lastName when only lastName is provided", async () => {
@@ -221,53 +224,164 @@ describe("UserRepository", () => {
         lastName: "NewLastName",
       };
 
-      mockRepository.findOne.mockResolvedValue(mockUser);
-      mockRepository.save.mockResolvedValue(updatedUser);
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
 
       const result = await userRepository.update(mockUser.id, partialUpdate);
 
       expect(result.firstName).toBe(mockUser.firstName);
       expect(result.lastName).toBe("NewLastName");
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        partialUpdate
+      );
     });
 
     it("should throw an error when user is not found", async () => {
-      mockRepository.findOne.mockResolvedValue(null);
+      mockRepository.update.mockResolvedValue({ affected: 0 } as any);
 
       await expect(
         userRepository.update("non-existent-id", updateUserDto)
       ).rejects.toThrow("User with id non-existent-id not found");
 
-      expect(mockRepository.save).not.toHaveBeenCalled();
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        "non-existent-id",
+        updateUserDto
+      );
+      expect(mockRepository.findOne).not.toHaveBeenCalled();
     });
 
-    it("should handle database errors during findById", async () => {
+    it("should handle database errors during update", async () => {
       const dbError = new Error("Database connection failed");
-      mockRepository.findOne.mockRejectedValue(dbError);
+      mockRepository.update.mockRejectedValue(dbError);
 
       await expect(
         userRepository.update(mockUser.id, updateUserDto)
       ).rejects.toThrow("Database connection failed");
     });
 
-    it("should handle database errors during save", async () => {
-      const dbError = new Error("Database save failed");
-      mockRepository.findOne.mockResolvedValue(mockUser);
-      mockRepository.save.mockRejectedValue(dbError);
+    it("should handle database errors during findById after update", async () => {
+      const dbError = new Error("Database query failed");
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockRejectedValue(dbError);
 
       await expect(
         userRepository.update(mockUser.id, updateUserDto)
-      ).rejects.toThrow("Database save failed");
+      ).rejects.toThrow("Database query failed");
     });
 
     it("should handle empty update DTO", async () => {
       const emptyUpdate: UpdateUserDto = {};
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
       mockRepository.findOne.mockResolvedValue(mockUser);
-      mockRepository.save.mockResolvedValue(mockUser);
 
       const result = await userRepository.update(mockUser.id, emptyUpdate);
 
       expect(result).toEqual(mockUser);
-      expect(mockRepository.save).toHaveBeenCalledWith(mockUser);
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        emptyUpdate
+      );
+    });
+
+    it("should throw error when findById returns null after update", async () => {
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        userRepository.update(mockUser.id, updateUserDto)
+      ).rejects.toThrow(
+        "User with id 123e4567-e89b-12d3-a456-426614174000 not found after update"
+      );
+    });
+
+    it("should update password field", async () => {
+      const passwordUpdate: UpdateUserDto = {
+        password: "newHashedPassword123",
+      };
+      const updatedUser: User = {
+        ...mockUser,
+        password: "newHashedPassword123",
+      };
+
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
+
+      const result = await userRepository.update(mockUser.id, passwordUpdate);
+
+      expect(result.password).toBe("newHashedPassword123");
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        passwordUpdate
+      );
+    });
+
+    it("should handle updating both firstName and lastName", async () => {
+      const fullUpdate: UpdateUserDto = {
+        firstName: "NewFirstName",
+        lastName: "NewLastName",
+      };
+      const updatedUser: User = {
+        ...mockUser,
+        firstName: "NewFirstName",
+        lastName: "NewLastName",
+      };
+
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
+
+      const result = await userRepository.update(mockUser.id, fullUpdate);
+
+      expect(result.firstName).toBe("NewFirstName");
+      expect(result.lastName).toBe("NewLastName");
+      expect(mockRepository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        fullUpdate
+      );
+    });
+
+    it("should handle very long email addresses", async () => {
+      const longEmail = "a".repeat(200) + "@example.com";
+      const updateWithLongEmail: UpdateUserDto = {
+        firstName: "Test",
+      };
+      const updatedUser: User = {
+        ...mockUser,
+        firstName: "Test",
+      };
+
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
+
+      const result = await userRepository.update(
+        mockUser.id,
+        updateWithLongEmail
+      );
+
+      expect(result).toEqual(updatedUser);
+    });
+
+    it("should handle special characters in names", async () => {
+      const specialCharUpdate: UpdateUserDto = {
+        firstName: "José",
+        lastName: "O'Brien-Smith",
+      };
+      const updatedUser: User = {
+        ...mockUser,
+        firstName: "José",
+        lastName: "O'Brien-Smith",
+      };
+
+      mockRepository.update.mockResolvedValue({ affected: 1 } as any);
+      mockRepository.findOne.mockResolvedValue(updatedUser);
+
+      const result = await userRepository.update(
+        mockUser.id,
+        specialCharUpdate
+      );
+
+      expect(result.firstName).toBe("José");
+      expect(result.lastName).toBe("O'Brien-Smith");
     });
   });
 });
