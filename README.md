@@ -53,16 +53,9 @@ The following assumptions were made during implementation:
 - **Password Reset**: Password reset endpoints are implemented but email sending is not integrated (tokens are generated and stored but not sent via email service)
 - **Database**: Assumes PostgreSQL is installed, running, and accessible with proper credentials
 - **Environment Variables**: All required environment variables must be set (JWT secrets, database credentials, rate limiting config)
-- **Token Management**: 
-  - Refresh tokens are hashed before storage in database
-  - Only one active refresh token per user (old tokens revoked on new login)
-  - Password reset tokens are one-time use and hashed before storage
-- **Rate Limiting**: Uses email-based rate limiting (not IP-based) to prevent VPN/proxy workarounds
-- **Security**: 
-  - Password hashing uses scrypt with random salts
-  - JWT algorithm explicitly specified as HS256 to prevent algorithm confusion attacks
-  - Timing attack prevention via dummy password comparisons
 - **Testing**: Integration tests require a test database to be configured separately
+
+For detailed technical implementation information, see [DESIGN.md](./DESIGN.md).
 
 ---
 
@@ -394,291 +387,48 @@ These are optional but will be considered favorably:
 
 ## 🔒 Rate Limiting
 
-### How It Works
-
-Rate limiting protects the login endpoint against brute force attacks by tracking failed login attempts per email address. The system uses a **sliding window algorithm** with configurable limits.
-
-**Key Features:**
-- **Email-based tracking**: Uses email address (not IP) as the identifier, preventing VPN/proxy workarounds
-- **Database persistence**: Works across multiple server instances
-- **Automatic reset**: Successful login immediately resets the attempt counter
-- **User enumeration prevention**: Tracks attempts even for non-existent users
+Rate limiting protects the login endpoint against brute force attacks by tracking failed login attempts per email address. The system uses email-based tracking (not IP) to prevent VPN/proxy workarounds and automatically resets the counter on successful login.
 
 **Configuration** (via environment variables):
 - `RATE_LIMIT_MAX_ATTEMPTS` (default: 5) - Maximum failed attempts allowed
 - `RATE_LIMIT_WINDOW_MS` (default: 900000 = 15 minutes) - Time window for counting attempts
 - `RATE_LIMIT_BLOCK_DURATION_MS` (default: 3600000 = 1 hour) - Duration of block after max attempts exceeded
 
-### Example Flow
+When rate limited, the API returns HTTP 429 with a `retryAfter` field indicating seconds until the user can try again.
 
-**Scenario 1: Normal Login**
-```
-1. User attempts login with correct credentials
-   → Rate limit check passes
-   → Authentication succeeds
-   → Attempt counter reset to 0
-   → Returns JWT tokens
-```
-
-**Scenario 2: Multiple Failed Attempts**
-```
-1. Attempt 1: Wrong password → Counter: 1/5
-2. Attempt 2: Wrong password → Counter: 2/5
-3. Attempt 3: Wrong password → Counter: 3/5
-4. Attempt 4: Wrong password → Counter: 4/5
-5. Attempt 5: Wrong password → Counter: 5/5
-6. Attempt 6: Blocked!
-   → HTTP 429 Too Many Requests
-   → Response: { "error": "Too many login attempts. Please try again later.", "retryAfter": 3600 }
-   → Email blocked for 1 hour
-```
-
-**Scenario 3: Successful Login After Failures**
-```
-1. Attempt 1: Wrong password → Counter: 1/5
-2. Attempt 2: Wrong password → Counter: 2/5
-3. Attempt 3: Correct password → Counter: 0/5 (reset)
-   → Authentication succeeds
-   → Returns JWT tokens
-```
-
-**Example API Response (Rate Limited):**
-```json
-HTTP/1.1 429 Too Many Requests
-{
-  "error": "Too many login attempts. Please try again later.",
-  "retryAfter": 3600
-}
-```
-
-The `retryAfter` field indicates the number of seconds until the user can try again.
+For detailed implementation information and example flows, see [DESIGN.md](./DESIGN.md#rate-limiting-strategy).
 
 ---
 
 ## 🔑 Password Reset
 
-### How It Works
-
-The password reset flow allows users to securely reset their passwords using time-limited, one-time-use tokens. The system generates JWT tokens that are hashed before storage in the database.
+The password reset flow allows users to securely reset their passwords using time-limited, one-time-use tokens. Tokens are hashed before storage in the database for security.
 
 **Key Security Features:**
-- **Token hashing**: Reset tokens are hashed (using scrypt) before storage, preventing database compromise from exposing valid tokens
-- **One-time use**: Tokens are marked as used after successful password reset and cannot be reused
-- **Short expiry**: Tokens expire after 1 hour (configurable)
-- **User enumeration prevention**: Request endpoint always returns success, even if user doesn't exist
-- **Token invalidation**: Old tokens are automatically invalidated when a new reset is requested
+- Token hashing prevents database compromise from exposing valid tokens
+- One-time use tokens that expire after 1 hour (configurable)
+- User enumeration prevention (always returns success)
+- Automatic invalidation of old tokens when new reset is requested
 
-**Flow:**
-1. User requests password reset with email
-2. System generates JWT reset token (if user exists)
-3. Token is hashed and stored in database
-4. Old tokens for user are invalidated
-5. User submits token and new password
-6. System validates token (JWT verification + database lookup + expiry check + usage check)
-7. Password is updated and token is marked as used
+**Endpoints:**
+- `POST /api/users/password-reset/request` - Request a password reset token
+- `POST /api/users/password-reset/reset` - Reset password using token
 
-### Example Flow
-
-**Step 1: Request Password Reset**
-```bash
-POST /api/users/password-reset/request
-Content-Type: application/json
-
-{
-  "email": "user@example.com"
-}
-```
-
-**Response** (always returns success to prevent user enumeration):
-```json
-HTTP/1.1 200 OK
-{
-  "message": "If the email exists, a password reset link has been sent"
-}
-```
-
-**What happens behind the scenes:**
-- If user exists: JWT token generated, hashed, and stored in database
-- If user doesn't exist: Returns success silently (prevents enumeration)
-- Old tokens for the user are invalidated
-
-**Step 2: Reset Password with Token**
-```bash
-POST /api/users/password-reset/reset
-Content-Type: application/json
-
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "newPassword": "NewSecurePass123"
-}
-```
-
-**Success Response:**
-```json
-HTTP/1.1 200 OK
-{
-  "message": "Password has been reset successfully"
-}
-```
-
-**Error Responses:**
-
-**Invalid/Expired Token:**
-```json
-HTTP/1.1 401 Unauthorized
-{
-  "error": "Reset token expired"
-}
-```
-
-**Token Already Used:**
-```json
-HTTP/1.1 401 Unauthorized
-{
-  "error": "Reset token has already been used"
-}
-```
-
-**Weak Password:**
-```json
-HTTP/1.1 400 Bad Request
-{
-  "error": "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number"
-}
-```
-
-### Security Considerations
-
-1. **Token Storage**: Tokens are stored as hashes, so even if the database is compromised, attackers cannot use the tokens
-2. **Separate Secret**: Password reset tokens use a separate JWT secret (`PASSWORD_RESET_SECRET`), preventing compromise of other token types
-3. **Multiple Validation Layers**: 
-   - JWT signature verification
-   - Database lookup to ensure token exists
-   - Expiry check (both JWT and database)
-   - Usage check (one-time use)
-   - Hash comparison (timing-safe)
-4. **Automatic Cleanup**: Expired tokens can be cleaned up via repository methods
+For detailed implementation information, example flows, and security considerations, see [DESIGN.md](./DESIGN.md#password-reset-strategy).
 
 ---
 
-## 🔐 Password Hashing & Security
+## 🔐 Password Security
 
-### How Passwords Are Hashed
+The system uses the **scrypt** algorithm to securely hash passwords before storing them in the database. Each password gets a unique random salt, and the system uses timing-safe comparison to prevent timing attacks.
 
-The system uses the **scrypt** algorithm (via Node.js `crypto` module) to securely hash passwords before storing them in the database. scrypt is a memory-hard key derivation function designed to be resistant to both brute-force and hardware-based attacks.
-
-**Hashing Process:**
-
-1. **Salt Generation**: A random 32-byte (256-bit) salt is generated for each password using `crypto.randomBytes()`
-2. **Hash Creation**: The password is hashed using scrypt with:
-   - Input: Password (UTF-8 encoded)
-   - Salt: Random 32-byte salt
-   - Key Length: 64 bytes (512-bit output)
-3. **Storage Format**: The salt and hash are stored together in the format: `{salt}:{hash}` (hex-encoded, colon-separated)
-
-**Example:**
-```
-Password: "MySecurePass123"
-Salt: a1b2c3d4e5f6... (64 hex characters = 32 bytes)
-Hash: 1a2b3c4d5e6f... (128 hex characters = 64 bytes)
-Stored: "a1b2c3d4e5f6...64chars:1a2b3c4d5e6f...128chars"
-```
-
-### Password Verification Process
-
-When a user attempts to log in, the system verifies the password as follows:
-
-1. **Extract Salt**: Split the stored hash to get the salt and hash components
-2. **Re-hash Input**: Hash the supplied password using the extracted salt
-3. **Compare Hashes**: Use `crypto.timingSafeEqual()` to compare the newly generated hash with the stored hash
-4. **Return Result**: Return `true` if hashes match, `false` otherwise
-
-**Why `timingSafeEqual()`?**
-- Prevents timing attacks by ensuring comparison always takes the same amount of time
-- Regular string comparison (`===`) can leak information through timing differences
-- Critical for security: attackers can't determine how many characters matched by measuring response time
-
-### Security Features
-
-**1. Unique Salt Per Password**
-- Each password gets a unique random salt
-- Prevents rainbow table attacks (pre-computed hash tables are useless)
-- Even identical passwords produce different hashes
-
-**2. scrypt Algorithm**
-- **Memory-hard**: Requires significant memory to compute, making GPU/ASIC attacks expensive
-- **CPU-intensive**: Designed to be slow, making brute-force attacks impractical
-- **Industry standard**: Recommended by security experts (NIST, OWASP)
-
-**3. Timing Attack Prevention**
-- Uses `crypto.timingSafeEqual()` for hash comparison
-- Comparison time is constant regardless of how many characters match
-- Prevents attackers from learning password information through timing analysis
-
-**4. Proper Error Handling**
-- Invalid hash formats are handled gracefully
-- Empty passwords are rejected
-- Malformed stored hashes return `false` instead of throwing errors
-
-**5. Hash Length**
-- 64-byte (512-bit) hash output provides strong security
-- Even with quantum computing advances, 512-bit hashes remain secure
-
-### Example: Password Hashing Flow
-
-**Registration:**
-```
-User Input: "SecurePass123"
-  ↓
-Salt Generated: randomBytes(32) → "a1b2c3..."
-  ↓
-scrypt(password="SecurePass123", salt="a1b2c3...", keyLength=64)
-  ↓
-Hash Generated: "1a2b3c4d..."
-  ↓
-Stored in DB: "a1b2c3...64chars:1a2b3c4d...128chars"
-```
-
-**Login Verification:**
-```
-User Input: "SecurePass123"
-Stored Hash: "a1b2c3...64chars:1a2b3c4d...128chars"
-  ↓
-Extract Salt: "a1b2c3..."
-Extract Stored Hash: "1a2b3c4d..."
-  ↓
-scrypt(password="SecurePass123", salt="a1b2c3...", keyLength=64)
-  ↓
-New Hash: "1a2b3c4d..."
-  ↓
-timingSafeEqual(newHash, storedHash) → true
-  ↓
-Authentication Success ✓
-```
-
-### Why This Approach Is Secure
-
-1. **Resistant to Rainbow Tables**: Unique salts make pre-computed hash tables useless
-2. **Resistant to Brute Force**: scrypt's memory-hardness makes brute-force attacks computationally expensive
-3. **Resistant to Timing Attacks**: Constant-time comparison prevents information leakage
-4. **Future-Proof**: 512-bit hashes provide strong security even against future threats
-5. **Industry Best Practice**: scrypt is recommended by security standards (NIST, OWASP)
-
-### Security Comparison
-
-**What happens if the database is compromised?**
-
-- ✅ **Passwords are safe**: Hashed passwords cannot be reversed to get the original password
-- ✅ **Salts are unique**: Even if two users have the same password, their hashes are different
-- ✅ **Brute force is expensive**: scrypt makes brute-force attacks computationally prohibitive
-- ⚠️ **Weak passwords are still vulnerable**: Users with weak passwords (e.g., "password123") can still be cracked through dictionary attacks, which is why password policy enforcement is important
-
-**Best Practices Enforced:**
+**Password Requirements:**
 - Minimum 8 characters
 - At least one uppercase letter
 - At least one lowercase letter
 - At least one number
-- (Note: Special characters are not required but recommended)
+
+For detailed information about the hashing implementation, security features, and verification process, see [DESIGN.md](./DESIGN.md#password-hashing-strategy).
 
 ---
 
