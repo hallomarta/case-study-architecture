@@ -17,6 +17,8 @@ import {
     UserRepositoryImpl
 } from './src/repositories';
 
+import { AuthMiddleware } from './src/middleware/auth';
+
 import { TYPES } from './src/lib';
 
 export const diContainer = new Container();
@@ -36,3 +38,5 @@ diContainer
 diContainer
     .bind<JwtService>(TYPES.JwtService)
     .to(JwtServiceImpl);
+
+diContainer.bind<AuthMiddleware>(TYPES.AuthMiddleware).to(AuthMiddleware);

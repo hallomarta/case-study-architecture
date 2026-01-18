@@ -5,4 +5,5 @@ export const TYPES = {
     JwtService: Symbol.for('JwtService'),
     UserRepository: Symbol.for('UserRepository'),
     TokenRepository: Symbol.for('TokenRepository'),
+    AuthMiddleware: Symbol.for('AuthMiddleware')
 };

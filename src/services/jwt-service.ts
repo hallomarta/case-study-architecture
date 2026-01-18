@@ -25,6 +25,7 @@ export class JwtServiceImpl implements JwtService {
             userId,
         };
         
+        // TODO: Couldn't resolve type casting here
         const token = jwt.sign(
             payload, 
             this.accessTokenSecret, 
