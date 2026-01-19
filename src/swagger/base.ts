@@ -20,7 +20,7 @@ export const swaggerBase = {
                 type: 'http',
                 scheme: 'bearer',
                 bearerFormat: 'JWT',
-                description: 'Enter your JWT token',
+                description: 'Enter JWT access token (not refresh token). Get token from /users/login endpoint.'
             },
         },
     },

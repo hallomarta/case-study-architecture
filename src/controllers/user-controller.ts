@@ -65,22 +65,82 @@ export class UserController extends BaseController {
         try {
             const { email, password } = req.body;
 
-            const { user, token } = await this.userService.authenticate(
-                email,
-                password
-            );
+            const result = await this.userService.authenticate(email, password);
+            res.status(200).json({
+                accessToken: result.accessToken,
+                refreshToken: result.refreshToken,
+                expiresAt: result.expiresAt,
+                user: {
+                    id: result.user.id,
+                    email: result.user.email,
+                    firstName: result.user.firstName,
+                    lastName: result.user.lastName,
+                    createdAt: result.user.createdAt,
+                    updatedAt: result.user.updatedAt,
+                },
+            });
+        } catch (error: any) {
+            this.handleError(error, res);
+        }
+    }
+
+    /**
+     * POST /users/refresh
+     * Refresh access token using refresh token
+     */
+    @httpPost('/refresh')
+    async refresh(@request() req: Request, @response() res: Response) {
+        try {
+            const { refreshToken } = req.body;
+
+            if (!refreshToken) {
+                throw new ValidationError(['Refresh token is required']);
+            }
+
+            const result = await this.userService.refreshAccessToken(refreshToken);
+
+            res.status(200).json(result);
+        } catch (error: any) {
+            this.handleError(error, res);
+        }
+    }
+
+    /**
+     * POST /users/logout
+     * Logout user by revoking refresh token
+     */
+    @httpPost('/logout')
+    async logout(@request() req: Request, @response() res: Response) {
+        try {
+            const { refreshToken } = req.body;
+
+            if (!refreshToken) {
+                throw new ValidationError(['Refresh token is required']);
+            }
+
+            await this.userService.logout(refreshToken);
 
             res.status(200).json({
-                token,
-                expiresIn: 15 * 60,
-                user: {
-                    id: user.id,
-                    email: user.email,
-                    firstName: user.firstName,
-                    lastName: user.lastName,
-                    createdAt: user.createdAt,
-                    updatedAt: user.updatedAt,
-                },
+                message: 'Logged out successfully',
+            });
+        } catch (error: any) {
+            this.handleError(error, res);
+        }
+    }
+
+    /**
+     * POST /users/logout-all
+     * Logout user from all devices (protected route)
+     */
+    @httpPost('/logout-all', TYPES.AuthMiddleware)
+    async logoutAll(@request() req: Request, @response() res: Response) {
+        try {
+            const userId = req.userId!;
+
+            await this.userService.logoutAllDevices(userId);
+
+            res.status(200).json({
+                message: 'Logged out from all devices successfully',
             });
         } catch (error: any) {
             this.handleError(error, res);

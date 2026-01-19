@@ -9,12 +9,14 @@ import {
     UserService,
     UserServiceImpl,
     JwtService,
-    JwtServiceImpl
+    JwtServiceImpl,
 } from './src/services';
 
 import {
     UserRepository,
-    UserRepositoryImpl
+    UserRepositoryImpl,
+    TokenRepository,
+    TokenRepositoryImpl
 } from './src/repositories';
 
 import { AuthMiddleware } from './src/middleware/auth';
@@ -38,5 +40,9 @@ diContainer
 diContainer
     .bind<JwtService>(TYPES.JwtService)
     .to(JwtServiceImpl);
+
+diContainer
+    .bind<TokenRepository>(TYPES.TokenRepository)
+    .to(TokenRepositoryImpl);
 
 diContainer.bind<AuthMiddleware>(TYPES.AuthMiddleware).to(AuthMiddleware);

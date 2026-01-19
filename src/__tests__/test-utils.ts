@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { User } from '../entities/user';
+import { RefreshToken } from '../entities/refresh-token';
 
 /**
  * Create a test database connection
@@ -12,7 +13,7 @@ export async function createTestDatabase(): Promise<DataSource> {
         username: process.env.DATABASE_USER || 'postgres',
         password: process.env.DATABASE_PASSWORD || '',
         database: process.env.DATABASE_NAME || 'case_study_test_db',
-        entities: [User],
+        entities: [User, RefreshToken],
         synchronize: true, // Auto-create tables for tests
         dropSchema: true,  // Drop all tables before each test run
         logging: false,
@@ -37,8 +38,13 @@ export async function closeTestDatabase(dataSource: DataSource): Promise<void> {
 export async function clearDatabase(dataSource: DataSource): Promise<void> {
     const entities = dataSource.entityMetadatas;
     
-    for (const entity of entities) {
-        const repository = dataSource.getRepository(entity.name);
-        await repository.clear();
+    const queryRunner = dataSource.createQueryRunner();
+    try {
+        for (const entity of entities) {
+            const tableName = entity.tableName;
+            await queryRunner.query(`TRUNCATE TABLE "${tableName}" CASCADE;`);
+        }
+    } finally {
+        await queryRunner.release();
     }
 }

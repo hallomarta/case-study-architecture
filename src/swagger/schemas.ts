@@ -77,17 +77,74 @@ export const schemas = {
     LoginResponse: {
         type: 'object',
         properties: {
-            token: {
+            accessToken: {
                 type: 'string',
                 example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                description: 'JWT access token (expires in 15 minutes)',
+            },
+            refreshToken: {
+                type: 'string',
+                example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                description: 'JWT refresh token (expires in 7 days, used to get new access tokens)',
+            },
+            expiresAt: {
+                type: 'number',
+                example: 1737292800,
+                description: 'Unix timestamp (seconds) when the access token expires. Server time to avoid clock skew.',
+            },
+            user: {
+                $ref: '#/components/schemas/User',
+            },
+        },
+    },
+    RefreshTokenRequest: {
+        type: 'object',
+        required: ['refreshToken'],
+        properties: {
+            refreshToken: {
+                type: 'string',
+                example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                description: 'Refresh token received from login',
+            },
+            expiresAt: {
+                type: 'number',
+                example: 1737292800,
+                description: 'Unix timestamp (seconds) when the token expires',
+            },
+        },
+    },
+    RefreshTokenResponse: {
+        type: 'object',
+        properties: {
+            accessToken: {
+                type: 'string',
+                example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                description: 'New JWT access token (expires in 15 minutes)',
             },
             expiresIn: {
                 type: 'number',
                 example: 900,
                 description: 'Token expiration in seconds (15 minutes)',
             },
-            user: {
-                $ref: '#/components/schemas/User',
+        },
+    },
+    LogoutRequest: {
+        type: 'object',
+        required: ['refreshToken'],
+        properties: {
+            refreshToken: {
+                type: 'string',
+                example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                description: 'Refresh token to revoke',
+            },
+        },
+    },
+    SuccessMessage: {
+        type: 'object',
+        properties: {
+            message: {
+                type: 'string',
+                example: 'Logged out successfully',
             },
         },
     },

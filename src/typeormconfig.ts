@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
-import { User } from './entities/user';
+import {User} from './entities/user';
+import {RefreshToken} from './entities/refresh-token';
 
 export const getDataSource = async (): Promise<DataSource> => {
     const dataSource = new DataSource({
@@ -9,8 +10,8 @@ export const getDataSource = async (): Promise<DataSource> => {
         username: process.env.DATABASE_USER || 'postgres',
         password: process.env.DATABASE_PASSWORD || '',
         database: process.env.DATABASE_NAME || 'case_study_db',
-        entities: [User], // We'll add our User entity here
-        synchronize: true, // Auto-create tables in dev (DON'T use in production!)
+        entities: [User, RefreshToken],
+        synchronize: true,
         logging: false,
     });
 

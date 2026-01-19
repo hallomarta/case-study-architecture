@@ -26,6 +26,10 @@ dotenv.config();
         });
         app.setConfig(appInstance => {
             appInstance.use(json());
+
+            appInstance.get('/api-docs.json', (req, res) => {
+                res.json(swaggerSpec);
+            });
             // TODO: could've resolve type here
             appInstance.use(
                 '/api-docs',

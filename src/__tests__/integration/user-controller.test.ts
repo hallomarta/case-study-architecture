@@ -19,6 +19,8 @@ import {
 import {
     UserRepository,
     UserRepositoryImpl,
+    TokenRepository,
+    TokenRepositoryImpl
 } from '../../repositories';
 
 import { AuthMiddleware } from '../../middleware/auth';
@@ -40,6 +42,7 @@ describe('User API Integration Tests', () => {
         container.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
         container.bind<JwtService>(TYPES.JwtService).to(JwtServiceImpl);
         container.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+        container.bind<TokenRepository>(TYPES.TokenRepository).to(TokenRepositoryImpl);
         container.bind<AuthMiddleware>(TYPES.AuthMiddleware).to(AuthMiddleware);
 
 
@@ -170,11 +173,16 @@ describe('User API Integration Tests', () => {
                 .send(userCredentials)
                 .expect(200);
 
-            expect(response.body).toHaveProperty('token');
-            expect(response.body).toHaveProperty('expiresIn');
+            expect(response.body).toHaveProperty('accessToken');
+            expect(response.body).toHaveProperty('refreshToken');
+            expect(response.body).toHaveProperty('expiresAt');
             expect(response.body).toHaveProperty('user');
             expect(response.body.user.email).toBe(userCredentials.email);
             expect(response.body.user).not.toHaveProperty('password');
+
+            const now = Math.floor(Date.now() / 1000);
+            expect(response.body.expiresAt).toBeGreaterThan(now);
+            expect(response.body.expiresAt).toBeLessThan(now + 1000); 
         });
 
         it('should return 401 for wrong password', async () => {
@@ -215,6 +223,81 @@ describe('User API Integration Tests', () => {
         });
     });
 
+    describe('POST /users/refresh', () => {
+        let refreshToken: string;
+
+        beforeEach(async () => {
+            await request(app)
+                .post('/partner-app/api/users/register')
+                .send({
+                    email: 'test@example.com',
+                    password: 'Test123!',
+                    firstName: 'John',
+                    lastName: 'Doe',
+                });
+
+            const loginResponse = await request(app)
+                .post('/partner-app/api/users/login')
+                .send({
+                    email: 'test@example.com',
+                    password: 'Test123!',
+                });
+
+            refreshToken = loginResponse.body.refreshToken;
+        });
+
+        it('should refresh access token with valid refresh token', async () => {
+            const response = await request(app)
+                .post('/partner-app/api/users/refresh')
+                .send({ refreshToken })
+                .expect(200);
+
+            expect(response.body).toHaveProperty('accessToken');
+            expect(response.body).toHaveProperty('expiresAt');
+            
+            // Verify expiresAt is a future Unix timestamp
+            const now = Math.floor(Date.now() / 1000);
+            expect(response.body.expiresAt).toBeGreaterThan(now);
+            expect(response.body.expiresAt).toBeLessThan(now + 1000); // Within reasonable range
+        });
+
+        it('should return 401 with invalid refresh token', async () => {
+            const response = await request(app)
+                .post('/partner-app/api/users/refresh')
+                .send({ refreshToken: 'invalid-token' })
+                .expect(401);
+
+            expect(response.body).toHaveProperty('error');
+        });
+
+        it('should return 401 with revoked refresh token', async () => {
+            // Logout to revoke the token
+            await request(app)
+                .post('/partner-app/api/users/logout')
+                .send({ refreshToken })
+                .expect(200);
+
+            // Try to use revoked token
+            const response = await request(app)
+                .post('/partner-app/api/users/refresh')
+                .send({ refreshToken })
+                .expect(401);
+
+            expect(response.body).toHaveProperty('error');
+            expect(response.body.error).toContain('not found or revoked');
+        });
+
+        it('should return 400 when refresh token is missing', async () => {
+            const response = await request(app)
+                .post('/partner-app/api/users/refresh')
+                .send({})
+                .expect(400);
+
+            expect(response.body).toHaveProperty('errors');
+            expect(response.body.errors).toContain('Refresh token is required');
+        });
+    });
+
     describe('GET /users/profile', () => {
         let authToken: string;
 
@@ -235,7 +318,7 @@ describe('User API Integration Tests', () => {
                     password: 'Test123!',
                 });
 
-            authToken = loginResponse.body.token;
+            authToken = loginResponse.body.accessToken;
         });
 
         it('should get user profile with valid token', async () => {
@@ -299,7 +382,7 @@ describe('User API Integration Tests', () => {
                     password: 'Test123!',
                 });
 
-            authToken = loginResponse.body.token;
+            authToken = loginResponse.body.accessToken;
         });
 
         it('should update user profile with valid token', async () => {
