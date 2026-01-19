@@ -28,7 +28,7 @@ A user authentication API with:
 ---
 
 ### Dependency Injection (Inversify)
-**Did:**
+**Decision:**
 - Used explicit DI with Inversify container
 - Interface + Implementation pattern for all services/repositories
 - Inject dependencies via constructor
@@ -43,7 +43,7 @@ A user authentication API with:
 ---
 
 ### Repository Pattern
-**Did:**
+**Decision:**
 - All database operations in repository layer
 - Services don't know about TypeORM/PostgreSQL
 - Repository converts DB errors to domain errors
@@ -58,7 +58,7 @@ A user authentication API with:
 ---
 
 ### Custom Error Classes
-**Did:**
+**Decision:**
 - Created ValidationError, ConflictError, AuthenticationError, NotFoundError
 - Each has a statusCode property (400, 409, 401, 404)
 - Single error handler in controller maps error type to HTTP code
@@ -73,7 +73,7 @@ A user authentication API with:
 ## Security Decisions
 
 ### Password Hashing
-**Did:**
+**Decision:**
 - Used Node's built-in scrypt (not bcrypt)
 - 64-byte random salt per password
 - Async/non-blocking
@@ -87,7 +87,7 @@ A user authentication API with:
 ---
 
 ### JWT Authentication
-**Did:**
+**Decision:**
 - Stateless JWT tokens
 - 15-minute expiration
 - HS256 signing algorithm
@@ -103,7 +103,7 @@ A user authentication API with:
 ---
 
 ### Input Validation
-**Did:**
+**Decision:**
 - Manual validation in service layer
 - Clear error messages per rule
 - Email format, password strength, name length checks
@@ -117,8 +117,20 @@ A user authentication API with:
 
 ---
 
+### Data Transfer Objects (DTOs)
+
+**Decision:** Used explicit DTO interfaces for data transfer between layers
+
+**Why:**
+- **Type Safety:** Clear contracts between layers
+- **Maintainability:** Single source of truth for data structures
+- **Documentation:** Self-documenting code with named types
+- **Reusability:** DTOs imported across controllers, services, repositories
+
+---
+
 ### Secure Error Messages
-**Did:**
+**Decision:**
 - Generic "Invalid email or password" for login failures
 - Don't reveal if email exists
 
@@ -131,7 +143,7 @@ A user authentication API with:
 ## Technical Decisions
 
 ### TypeScript
-**Did:**
+**Decision:**
 - Strict mode enabled
 - Avoided `any` except unavoidable cases
 - Extended Express.Request interface for custom properties
@@ -145,7 +157,7 @@ A user authentication API with:
 ---
 
 ### Testing Strategy
-**Did:**
+**Decision:**
 - Unit tests: Services with mocked dependencies (21 tests)
 - Integration tests: HTTP endpoints with real DB (18 tests)
 - Total: 39 tests, 88% coverage
@@ -158,7 +170,7 @@ A user authentication API with:
 ---
 
 ### Database Error Handling
-**Did:**
+**Decision:**
 - Repository catches PostgreSQL errors
 - Converts to domain errors (ConflictError, etc.)
 - Controller never sees database-specific error codes

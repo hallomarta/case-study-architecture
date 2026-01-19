@@ -13,6 +13,12 @@ import { BaseController, TYPES } from '../lib';
 import { 
     ValidationError, 
 } from '../lib/errors';
+import { 
+    RegisterUserDto, 
+    UpdateProfileDto,
+    RefreshTokenDto,
+    LogoutDto 
+} from '../lib/dtos';
 
 /**
  * User Controller
@@ -31,14 +37,8 @@ export class UserController extends BaseController {
     @httpPost('/register')
     async register(@request() req: Request, @response() res: Response) {
         try {
-            const { email, password, firstName, lastName } = req.body;
-
-            const user = await this.userService.register({
-                email,
-                password,
-                firstName,
-                lastName,
-            });
+            const registerDto: RegisterUserDto = req.body;
+            const user = await this.userService.register(registerDto);
 
             res.status(201).json({
                 id: user.id,
@@ -88,13 +88,13 @@ export class UserController extends BaseController {
     @httpPost('/refresh')
     async refresh(@request() req: Request, @response() res: Response) {
         try {
-            const { refreshToken } = req.body;
+            const refreshDto: RefreshTokenDto = req.body;
 
-            if (!refreshToken) {
+            if (!refreshDto.refreshToken) {
                 throw new ValidationError(['Refresh token is required']);
             }
 
-            const result = await this.userService.refreshAccessToken(refreshToken);
+            const result = await this.userService.refreshAccessToken(refreshDto.refreshToken);
 
             res.status(200).json(result);
         } catch (error: any) {
@@ -109,13 +109,13 @@ export class UserController extends BaseController {
     @httpPost('/logout')
     async logout(@request() req: Request, @response() res: Response) {
         try {
-            const { refreshToken } = req.body;
+            const logoutDto: LogoutDto = req.body;
 
-            if (!refreshToken) {
+            if (!logoutDto.refreshToken) {
                 throw new ValidationError(['Refresh token is required']);
             }
 
-            await this.userService.logout(refreshToken);
+            await this.userService.logout(logoutDto.refreshToken);
 
             res.status(200).json({
                 message: 'Logged out successfully',
@@ -176,12 +176,8 @@ export class UserController extends BaseController {
     async updateProfile(@request() req: Request, @response() res: Response) {
         try {
             const userId = req.userId!;
-            const { firstName, lastName } = req.body;
-
-            const user = await this.userService.updateProfile(userId, {
-                firstName,
-                lastName,
-            });
+            const updateDto: UpdateProfileDto = req.body;
+            const user = await this.userService.updateProfile(userId, updateDto);
 
             res.status(200).json({
                 id: user.id,

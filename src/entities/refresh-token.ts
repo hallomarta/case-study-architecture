@@ -29,8 +29,8 @@ export class RefreshToken {
     @Column({ default: false })
         revoked: boolean;
 
-    @Column({ nullable: true })
-        revokedAt: Date;
+    @Column({ type: 'timestamp', nullable: true })
+        revokedAt: Date | null;
 
     @CreateDateColumn()
         createdAt: Date;

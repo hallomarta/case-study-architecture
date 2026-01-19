@@ -12,6 +12,7 @@ import {
     AuthenticationError,
     NotFoundError 
 } from '../../lib/errors';
+import { RegisterUserDto, UpdateProfileDto } from '../../lib/dtos';
 
 describe('UserService', () => {
     let userService: UserServiceImpl;
@@ -35,9 +36,9 @@ describe('UserService', () => {
         token: 'hashed-refresh-token',
         userId: 'test-user-id',
         user: mockUser,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         revoked: false,
-        revokedAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        revokedAt: null,
         createdAt: new Date(),
     };
 
@@ -83,7 +84,7 @@ describe('UserService', () => {
     });
 
     describe('register', () => {
-        const validRegistrationData = {
+        const validRegistrationData: RegisterUserDto = {
             email: 'test@example.com',
             password: 'Test123!',
             firstName: 'John',
@@ -120,7 +121,7 @@ describe('UserService', () => {
         });
 
         it('should throw ValidationError for invalid email', async () => {
-            const invalidData = {
+            const invalidData: RegisterUserDto = {
                 ...validRegistrationData,
                 email: 'invalid-email',
             };
@@ -133,7 +134,7 @@ describe('UserService', () => {
         });
 
         it('should throw ValidationError for short password', async () => {
-            const invalidData = {
+            const invalidData: RegisterUserDto = {
                 ...validRegistrationData,
                 password: 'short',
             };
@@ -144,7 +145,7 @@ describe('UserService', () => {
         });
 
         it('should throw ValidationError for password without uppercase', async () => {
-            const invalidData = {
+            const invalidData: RegisterUserDto = {
                 ...validRegistrationData,
                 password: 'test123!',
             };
@@ -155,7 +156,7 @@ describe('UserService', () => {
         });
 
         it('should throw ValidationError for password without number', async () => {
-            const invalidData = {
+            const invalidData: RegisterUserDto = {
                 ...validRegistrationData,
                 password: 'TestTest!',
             };
@@ -166,7 +167,7 @@ describe('UserService', () => {
         });
 
         it('should throw ValidationError for short first name', async () => {
-            const invalidData = {
+            const invalidData: RegisterUserDto = {
                 ...validRegistrationData,
                 firstName: 'J',
             };
@@ -194,10 +195,9 @@ describe('UserService', () => {
             expect(result.expiresAt).toBeDefined();
             expect(typeof result.expiresAt).toBe('number');
 
-            // Verify expiresAt is a future Unix timestamp
             const now = Math.floor(Date.now() / 1000);
             expect(result.expiresAt).toBeGreaterThan(now);
-            expect(result.expiresAt).toBeLessThan(now + 1000); // Within ~15 min
+            expect(result.expiresAt).toBeLessThan(now + 1000);
 
             expect(mockUserRepository.findByEmail).toHaveBeenCalledWith('test@example.com');
             expect(mockPasswordManager.compare).toHaveBeenCalledWith(
@@ -267,7 +267,6 @@ describe('UserService', () => {
             expect(result.expiresAt).toBeDefined();
             expect(typeof result.expiresAt).toBe('number');
 
-            // Verify expiresAt is a future Unix timestamp
             const now = Math.floor(Date.now() / 1000);
             expect(result.expiresAt).toBeGreaterThan(now);
 
@@ -292,7 +291,7 @@ describe('UserService', () => {
         it('should throw AuthenticationError for revoked refresh token', async () => {
             mockJwtService.verifyRefreshToken.mockReturnValue({ userId: 'test-user-id' });
             mockJwtService.hashToken.mockReturnValue('hashed-refresh-token');
-            mockTokenRepository.findByToken.mockResolvedValue(null); // Token not found = revoked
+            mockTokenRepository.findByToken.mockResolvedValue(null);
 
             await expect(
                 userService.refreshAccessToken('test-refresh-token')
@@ -304,7 +303,7 @@ describe('UserService', () => {
         it('should throw AuthenticationError for expired refresh token', async () => {
             const expiredToken = {
                 ...mockRefreshToken,
-                expiresAt: new Date(Date.now() - 1000), // Expired 1 second ago
+                expiresAt: new Date(Date.now() - 1000),
             };
 
             mockJwtService.verifyRefreshToken.mockReturnValue({ userId: 'test-user-id' });
@@ -364,7 +363,7 @@ describe('UserService', () => {
 
     describe('updateProfile', () => {
         it('should successfully update user profile', async () => {
-            const updateData = {
+            const updateData: UpdateProfileDto = {
                 firstName: 'Jane',
                 lastName: 'Smith',
             };
@@ -377,7 +376,10 @@ describe('UserService', () => {
 
             expect(result).toEqual(updatedUser);
             expect(mockUserRepository.findById).toHaveBeenCalledWith('test-user-id');
-            expect(mockUserRepository.update).toHaveBeenCalledWith('test-user-id', updateData);
+            expect(mockUserRepository.update).toHaveBeenCalledWith('test-user-id', {
+                firstName: 'Jane',
+                lastName: 'Smith',
+            });
         });
 
         it('should throw NotFoundError if user does not exist', async () => {

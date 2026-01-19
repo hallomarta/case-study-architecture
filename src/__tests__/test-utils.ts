@@ -27,7 +27,7 @@ export async function createTestDatabase(): Promise<DataSource> {
  * Close database connection
  */
 export async function closeTestDatabase(dataSource: DataSource): Promise<void> {
-    if (dataSource.isInitialized) {
+    if (dataSource && dataSource.isInitialized) {
         await dataSource.destroy();
     }
 }

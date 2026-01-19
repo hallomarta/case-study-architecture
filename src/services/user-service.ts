@@ -5,14 +5,15 @@ import { PasswordManagerService } from './password-manager-service';
 import { JwtService } from './jwt-service';
 import { User } from '../entities/user';
 import { TYPES, ValidationError, ConflictError, AuthenticationError, NotFoundError } from '../lib';
+import { 
+    RegisterUserDto, 
+    UpdateProfileDto,
+    CreateUserDto,
+    UpdateUserDto 
+} from '../lib/dtos';
 
 export interface UserService {
-    register(data: {
-        email: string;
-        password: string;
-        firstName: string;
-        lastName: string;
-    }): Promise<User>;
+    register(data: RegisterUserDto): Promise<User>;
     
     authenticate(email: string, password: string): Promise<{
         user: User;
@@ -32,10 +33,7 @@ export interface UserService {
     
     getProfile(userId: string): Promise<User>;
     
-    updateProfile(userId: string, data: {
-        firstName?: string;
-        lastName?: string;
-    }): Promise<User>;
+    updateProfile(userId: string, data: UpdateProfileDto): Promise<User>;
 }
 
 @injectable()
@@ -47,24 +45,20 @@ export class UserServiceImpl implements UserService {
         @inject(TYPES.TokenRepository) private tokenRepository: TokenRepository
     ) {}
 
-    async register(data: {
-        email: string;
-        password: string;
-        firstName: string;
-        lastName: string;
-    }): Promise<User> {
+    async register(data: RegisterUserDto): Promise<User> {
         this.validateRegistrationData(data);
         const existingUser = await this.userRepository.findByEmail(data.email);
         if (existingUser) {
             throw new ConflictError('User with this email already exists');
         }
         const hashedPassword = await this.passwordManager.toHash(data.password);
-        const user = await this.userRepository.create({
+        const createUserDto: CreateUserDto = {
             email: data.email,
             password: hashedPassword,
             firstName: data.firstName,
             lastName: data.lastName,
-        });
+        };
+        const user = await this.userRepository.create(createUserDto);
 
         return user;
     }
@@ -162,16 +156,17 @@ export class UserServiceImpl implements UserService {
         return user;
     }
 
-    async updateProfile(userId: string, data: {
-        firstName?: string;
-        lastName?: string;
-    }): Promise<User> {
+    async updateProfile(userId: string, data: UpdateProfileDto): Promise<User> {
         const existingUser = await this.userRepository.findById(userId);
         if (!existingUser) {
             throw new NotFoundError('User not found');
         }
         this.validateUpdateData(data);
-        const updatedUser = await this.userRepository.update(userId, data);
+        const updateUserDto: UpdateUserDto = {
+            firstName: data.firstName,
+            lastName: data.lastName,
+        };
+        const updatedUser = await this.userRepository.update(userId, updateUserDto);
 
         if (!updatedUser) {
             throw new NotFoundError('User not found after update');
@@ -180,12 +175,7 @@ export class UserServiceImpl implements UserService {
         return updatedUser;
     }
 
-    private validateRegistrationData(data: {
-        email: string;
-        password: string;
-        firstName: string;
-        lastName: string;
-    }): void {
+    private validateRegistrationData(data: RegisterUserDto): void {
         const errors: string[] = [];
 
         if (!data.email) {
@@ -217,10 +207,7 @@ export class UserServiceImpl implements UserService {
         }
     }
 
-    private validateUpdateData(data: {
-        firstName?: string;
-        lastName?: string;
-    }): void {
+    private validateUpdateData(data: UpdateProfileDto): void {
         const errors: string[] = [];
 
         if (data.firstName !== undefined && data.firstName.trim().length < 2) {
