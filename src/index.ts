@@ -3,11 +3,13 @@ import { json } from 'body-parser';
 import 'reflect-metadata';
 import dotenv from 'dotenv';
 import { InversifyExpressServer } from 'inversify-express-utils';
+import swaggerUi from 'swagger-ui-express';
 
 import { getDataSource } from './typeormconfig';
 
 import { diContainer } from '../inversify.config';
 import { TYPES } from './lib';
+import { swaggerSpec } from './swagger';
 
 dotenv.config();
 
@@ -22,8 +24,14 @@ dotenv.config();
         const app = new InversifyExpressServer(diContainer, null, {
             rootPath: '/partner-app/api',
         });
-        app.setConfig(app => {
-            app.use(json());
+        app.setConfig(appInstance => {
+            appInstance.use(json());
+            // TODO: could've resolve type here
+            appInstance.use(
+                '/api-docs',
+                swaggerUi.serve as any,
+                swaggerUi.setup(swaggerSpec) as any
+            )
         });
 
         const server = app.build();
