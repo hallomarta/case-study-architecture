@@ -1,0 +1,274 @@
+# Design Decisions
+
+## Overview
+
+A user authentication API with:
+- User registration with validation
+- Login with JWT tokens
+- Protected profile endpoints
+- Password hashing with scrypt
+- Clean layered architecture (Controller → Service → Repository → Entity)
+- 39 tests with 88% coverage
+
+## Architecture Decisions
+
+### Layered Architecture
+**Approach:**
+- Separated into Controller, Service, Repository, Entity layers
+- Each layer has single responsibility
+- Clear boundaries between layers
+
+**Why:**
+- Easy to test (mock at layer boundaries)
+- Easy to change (swap database without touching business logic)
+- Easy to maintain (know exactly where code lives)
+
+**Trade-off:** More files and boilerplate, but scales better
+
+---
+
+### Dependency Injection (Inversify)
+**Did:**
+- Used explicit DI with Inversify container
+- Interface + Implementation pattern for all services/repositories
+- Inject dependencies via constructor
+
+**Why:**
+- Makes testing trivial (inject mocks)
+- Makes dependencies explicit (no hidden globals)
+- Can swap implementations easily
+
+**Trade-off:** More verbose than Rails-style automatic injection
+
+---
+
+### Repository Pattern
+**Did:**
+- All database operations in repository layer
+- Services don't know about TypeORM/PostgreSQL
+- Repository converts DB errors to domain errors
+
+**Why:**
+- Database-agnostic business logic
+- Easy to mock in tests
+- Proper separation of concerns
+
+**Trade-off:** Extra abstraction layer, but worth it for testability
+
+---
+
+### Custom Error Classes
+**Did:**
+- Created ValidationError, ConflictError, AuthenticationError, NotFoundError
+- Each has a statusCode property (400, 409, 401, 404)
+- Single error handler in controller maps error type to HTTP code
+
+**Why:**
+- Type-safe error handling
+- Consistent error responses
+- Easy to add new error types
+
+---
+
+## Security Decisions
+
+### Password Hashing
+**Did:**
+- Used Node's built-in scrypt (not bcrypt)
+- 64-byte random salt per password
+- Async/non-blocking
+- Store as `salt.hash` in single field
+
+**Why:**
+- Scrypt more resistant to hardware attacks than bcrypt
+- No external dependencies
+- Proper salt prevents rainbow table attacks
+
+---
+
+### JWT Authentication
+**Did:**
+- Stateless JWT tokens
+- 15-minute expiration
+- HS256 signing algorithm
+- Token contains only user ID
+
+**Why:**
+- Scalable (no session storage)
+- Works across multiple servers
+- Short expiry limits damage if stolen
+
+**Future:** Add refresh tokens (long-lived, revocable, stored in DB)
+
+---
+
+### Input Validation
+**Did:**
+- Manual validation in service layer
+- Clear error messages per rule
+- Email format, password strength, name length checks
+
+**Why:**
+- Fast to implement
+- Validation is business logic (belongs in services)
+- Full control over messages
+
+**Future:** Use class-validator for cleaner syntax and reusability
+
+---
+
+### Secure Error Messages
+**Did:**
+- Generic "Invalid email or password" for login failures
+- Don't reveal if email exists
+
+**Why:**
+- Prevents account enumeration
+- Doesn't leak user information
+
+---
+
+## Technical Decisions
+
+### TypeScript
+**Did:**
+- Strict mode enabled
+- Avoided `any` except unavoidable cases
+- Extended Express.Request interface for custom properties
+- Explicit types for all DTOs
+
+**Why:**
+- Catch errors at compile time
+- Better IDE support
+- Self-documenting code
+
+---
+
+### Testing Strategy
+**Did:**
+- Unit tests: Services with mocked dependencies (21 tests)
+- Integration tests: HTTP endpoints with real DB (18 tests)
+- Total: 39 tests, 88% coverage
+
+**Why:**
+- Unit tests are fast and test business logic
+- Integration tests catch real end-to-end issues
+- Exceeds 80% requirement
+
+---
+
+### Database Error Handling
+**Did:**
+- Repository catches PostgreSQL errors
+- Converts to domain errors (ConflictError, etc.)
+- Controller never sees database-specific error codes
+
+**Why:**
+- Clean separation of concerns
+- Database-agnostic
+- Easier to swap databases
+
+---
+
+## Assumed In Scope
+
+- User registration with email/password
+- Login returning JWT token
+- Protected profile routes (get, update)
+- Password hashing
+- JWT generation and verification
+- Input validation
+- Comprehensive tests
+- API documentation
+
+## Assumed Out of Scope
+
+- Refresh tokens (mentioned as future improvement)
+- Email verification
+- Password reset flow
+- Rate limiting
+- Social login (OAuth)
+- User roles/permissions
+- Account deletion
+- Email notifications
+- Multi-factor authentication
+
+## Technology Choices
+
+**Node.js + TypeScript**
+- Type safety catches bugs early
+- Modern async/await patterns
+- Large ecosystem
+
+**Express.js**
+- Industry standard
+- Lightweight
+- Flexible middleware system
+
+**PostgreSQL + TypeORM**
+- ACID compliance for user data
+- TypeORM provides type-safe queries
+- Easy migrations
+
+**Inversify**
+- Explicit dependency injection
+- Type-safe
+- Good for large applications
+
+**Jest + Supertest**
+- Standard Node testing stack
+- Great TypeScript support
+- Easy to write and maintain
+
+## What I'd Improve With More Time
+
+**High Priority:**
+- Refresh tokens (better UX, revocable)
+- Rate limiting (prevent brute force)
+- Email verification (security)
+- Proper logging (Winston/Pino)
+
+**Medium Priority:**
+- Database migrations (not synchronize: true)
+- Password reset flow
+- Docker Compose setup
+- API versioning
+
+**Nice to Have:**
+- Class-validator for cleaner validation
+- Request ID tracking
+- Performance monitoring
+- Swagger improvements
+
+## File Structure
+```
+src/
+├── controllers/      # HTTP layer (thin)
+├── services/         # Business logic
+├── repositories/     # Database operations
+├── entities/         # TypeORM models
+├── middleware/       # Auth middleware
+├── lib/              # Shared utilities, types, errors
+├── swagger/          # API documentation (modular)
+└── __tests__/        # Unit + integration tests
+```
+
+## Key Takeaways
+
+**What worked well:**
+- Layered architecture made testing easy
+- Custom error classes kept responses consistent
+- TypeScript caught many bugs at compile time
+- Repository pattern made mocking trivial
+
+**What I'd do differently:**
+- Use class-validator from the start
+- Add refresh tokens upfront
+- Set up Docker from day one
+- Use a proper logger instead of console.log
+
+**Trade-offs I made:**
+- More files for better separation (worth it)
+- Manual validation for speed (would change in production)
+- No refresh tokens due to time (architecture supports adding them)
+- Synchronize: true for dev speed (would use migrations in production)
