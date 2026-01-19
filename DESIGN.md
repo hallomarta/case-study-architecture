@@ -10,10 +10,38 @@ A user authentication API with:
 - Clean layered architecture (Controller → Service → Repository → Entity)
 - 39 tests with 88% coverage
 
+
+## AI-Assistance
+
+**Package Configuration & Setup:**
+- Configuring TypeORM entities and relationships with PostgreSQL
+- Setting up Inversify dependency injection container and bindings
+- Configuring Jest test environment with TypeScript
+- Integrating Swagger/OpenAPI with Express middleware
+
+**Debugging & Problem Solving:**
+- Resolving TypeScript type errors (extending Express.Request, entity relationships)
+- Fixing ESLint issues (indentation rules, unused imports)
+- Debugging test failures (database foreign key constraints, entity metadata errors)
+- Troubleshooting TypeORM synchronization and migration issues
+
+**Test Development:**
+- Creating integration tests with Supertest and test database setup
+- Identifying edge cases (expired tokens, revoked tokens, validation failures)
+
+**Learning Unfamiliar Technologies:**
+- Understanding TypeORM decorators and repository patterns
+- Learning Inversify dependency injection syntax and best practices
+
+**Architecture & Design Discussions:**
+- Understanding refresh token implementation strategies
+- Challenging JWT revocation approaches and their limitations
+
+
 ## Architecture Decisions
 
 ### Layered Architecture
-**Approach:**
+**Decision:**
 - Separated into Controller, Service, Repository, Entity layers
 - Each layer has single responsibility
 - Clear boundaries between layers
@@ -74,14 +102,13 @@ A user authentication API with:
 
 ### Password Hashing
 **Decision:**
-- Used Node's built-in scrypt (not bcrypt)
+- Used Node's built-in scrypt
 - 64-byte random salt per password
 - Async/non-blocking
 - Store as `salt.hash` in single field
 
 **Why:**
 - Scrypt more resistant to hardware attacks than bcrypt
-- No external dependencies
 - Proper salt prevents rainbow table attacks
 
 ---
@@ -98,7 +125,14 @@ A user authentication API with:
 - Works across multiple servers
 - Short expiry limits damage if stolen
 
-**Future:** Add refresh tokens (long-lived, revocable, stored in DB)
+---
+### JWT Refresh Tokens
+**Decision:**
+- Refresh tokens in DB
+- Revocable via api
+
+**Why:**
+- Faciliates Access token refresh and revocation
 
 ---
 
@@ -192,10 +226,9 @@ A user authentication API with:
 - Input validation
 - Comprehensive tests
 - API documentation
+- Refresh tokens
 
 ## Assumed Out of Scope
-
-- Refresh tokens (mentioned as future improvement)
 - Email verification
 - Password reset flow
 - Rate limiting
