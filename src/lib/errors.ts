@@ -1,7 +1,3 @@
-// ============================================
-// Custom Error Classes
-// ============================================
-
 /**
  * Base class for all application errors
  */
@@ -11,72 +7,63 @@ export abstract class AppError extends Error {
     constructor(message: string) {
         super(message);
         this.name = this.constructor.name;
-        Error.captureStackTrace(this, this.constructor);
+        
+        // Fix prototype chain for instanceof checks
+        Object.setPrototypeOf(this, new.target.prototype);
     }
 }
 
-/**
- * Validation errors (400)
- */
 export class ValidationError extends AppError {
     statusCode = 400;
     
     constructor(public errors: string[]) {
         super('Validation failed');
+        Object.setPrototypeOf(this, ValidationError.prototype);
     }
 }
 
-/**
- * Authentication errors (401)
- */
 export class AuthenticationError extends AppError {
     statusCode = 401;
     
     constructor(message: string = 'Authentication failed') {
         super(message);
+        Object.setPrototypeOf(this, AuthenticationError.prototype);
     }
 }
 
-/**
- * Authorization errors (403)
- */
 export class AuthorizationError extends AppError {
     statusCode = 403;
     
     constructor(message: string = 'Access forbidden') {
         super(message);
+        Object.setPrototypeOf(this, AuthorizationError.prototype);
     }
 }
 
-/**
- * Not found errors (404)
- */
 export class NotFoundError extends AppError {
     statusCode = 404;
     
     constructor(message: string = 'Resource not found') {
         super(message);
+        // Online fix
+        Object.setPrototypeOf(this, NotFoundError.prototype);
     }
 }
 
-/**
- * Conflict errors (409) - e.g., duplicate email
- */
 export class ConflictError extends AppError {
     statusCode = 409;
     
     constructor(message: string = 'Resource already exists') {
         super(message);
+        Object.setPrototypeOf(this, ConflictError.prototype);
     }
 }
 
-/**
- * Internal server errors (500)
- */
 export class InternalServerError extends AppError {
     statusCode = 500;
     
     constructor(message: string = 'Internal server error') {
         super(message);
+        Object.setPrototypeOf(this, InternalServerError.prototype);
     }
 }
