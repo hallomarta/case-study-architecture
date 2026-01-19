@@ -12,9 +12,6 @@ import { UserService } from '../services/user-service';
 import { BaseController, TYPES } from '../lib';
 import { 
     ValidationError, 
-    ConflictError, 
-    AuthenticationError,
-    NotFoundError 
 } from '../lib/errors';
 
 /**
