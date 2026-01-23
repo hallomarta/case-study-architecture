@@ -6,8 +6,8 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { diContainer } from '../inversify.config';
-import { TYPES } from './lib/index';
-import { authMiddleware } from './middleware/auth.middleware';
+import { logger, TYPES } from './lib/index';
+import { authMiddleware, errorHandler, notFoundHandler } from './middleware';
 import { getDataSource } from './typeormconfig';
 
 dotenv.config();
@@ -17,7 +17,7 @@ dotenv.config();
         // DB setup
         const dataSource = await getDataSource();
         await dataSource.initialize();
-        console.log('Database connected successfully');
+        logger.info('Database connected successfully');
         diContainer.bind(TYPES.DB).toConstantValue(dataSource);
 
         // Create app server using the new Inversify HTTP adapter
@@ -55,13 +55,17 @@ dotenv.config();
 
         server.use('/partner-app/api', app);
 
+        // Error handlers - must be last
+        server.use(notFoundHandler);
+        server.use(errorHandler);
+
         const PORT = process.env.PORT || 9000;
 
         server.listen(PORT, () => {
-            console.log(`Server listening on port ${PORT}`);
+            logger.info({ port: PORT }, 'Server listening');
         });
     } catch (err) {
-        console.error('Failed to start server:', err);
+        logger.fatal({ err }, 'Failed to start server');
         process.exit(1);
     }
 })();
