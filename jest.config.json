@@ -4,7 +4,18 @@
     "roots": ["<rootDir>/src"],
     "testMatch": ["**/__tests__/**/*.test.ts"],
     "moduleFileExtensions": ["ts", "js"],
-    "collectCoverageFrom": ["src/**/*.ts", "!src/**/*.test.ts", "!src/__tests__/**"],
+    "collectCoverageFrom": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/__tests__/**",
+        "!src/migrations/**",
+        "!src/**/index.ts",
+        "!src/index.ts",
+        "!src/data-source.ts",
+        "!src/typeormconfig.ts",
+        "!src/config/swagger.ts",
+        "!src/entities/**"
+    ],
     "setupFilesAfterEnv": ["<rootDir>/src/__tests__/setup.ts"],
     "moduleNameMapper": {
         "^(\\.{1,2}/.*)\\.js$": "$1"

@@ -26,6 +26,7 @@ describe('UserService', () => {
         password: 'hashedpassword.salt',
         firstName: 'John',
         lastName: 'Doe',
+        lastLoginAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     };
@@ -149,6 +150,31 @@ describe('UserService', () => {
             await expect(userService.authenticate(credentials)).rejects.toThrow(
                 InvalidCredentialsError
             );
+        });
+
+        it('should update lastLoginAt on successful authentication', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockPasswordManager.compare.mockResolvedValue(true);
+            mockRefreshTokenRepository.create.mockResolvedValue({
+                token: 'refresh-token-123',
+            });
+            mockUserRepository.update.mockResolvedValue(mockUser);
+
+            const beforeLogin = new Date();
+            const result = await userService.authenticate(credentials);
+            const afterLogin = new Date();
+
+            // Verify update was called with lastLoginAt
+            expect(mockUserRepository.update).toHaveBeenCalledWith(
+                mockUser.id,
+                expect.objectContaining({ lastLoginAt: expect.any(Date) })
+            );
+
+            // Verify the returned user has lastLoginAt set
+            expect(result.user.lastLoginAt).toBeDefined();
+            const loginTime = new Date(result.user.lastLoginAt as Date);
+            expect(loginTime.getTime()).toBeGreaterThanOrEqual(beforeLogin.getTime());
+            expect(loginTime.getTime()).toBeLessThanOrEqual(afterLogin.getTime());
         });
     });
 

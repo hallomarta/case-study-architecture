@@ -10,7 +10,7 @@ export interface UserRepository {
     create(userData: RegisterUserDto & { password: string }): Promise<User>;
     update(
         id: string,
-        data: UpdateProfileDto & { password?: string }
+        data: UpdateProfileDto & { password?: string; lastLoginAt?: Date }
     ): Promise<User | null>;
 }
 
@@ -39,7 +39,7 @@ export class UserRepositoryImpl implements UserRepository {
 
     async update(
         id: string,
-        data: UpdateProfileDto & { password?: string }
+        data: UpdateProfileDto & { password?: string; lastLoginAt?: Date }
     ): Promise<User | null> {
         const user = await this.repository.findOne({ where: { id } });
         if (!user) {
@@ -55,6 +55,9 @@ export class UserRepositoryImpl implements UserRepository {
         }
         if (data.password !== undefined) {
             user.password = data.password;
+        }
+        if (data.lastLoginAt !== undefined) {
+            user.lastLoginAt = data.lastLoginAt;
         }
 
         return this.repository.save(user);

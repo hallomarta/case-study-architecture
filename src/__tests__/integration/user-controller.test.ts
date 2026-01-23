@@ -31,6 +31,7 @@ describe('User Controller Integration Tests', () => {
         password: 'hashedpassword.salt',
         firstName: 'John',
         lastName: 'Doe',
+        lastLoginAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
         ...overrides,

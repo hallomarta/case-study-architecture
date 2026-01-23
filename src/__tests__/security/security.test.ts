@@ -92,6 +92,7 @@ describe('Security Tests', () => {
             password: 'hashedpassword.salt',
             firstName: 'John',
             lastName: 'Doe',
+            lastLoginAt: null,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -262,6 +263,7 @@ describe('Security Tests', () => {
             password: 'hashedpassword.salt',
             firstName: 'John',
             lastName: 'Doe',
+            lastLoginAt: null,
             createdAt: new Date(),
             updatedAt: new Date(),
         };

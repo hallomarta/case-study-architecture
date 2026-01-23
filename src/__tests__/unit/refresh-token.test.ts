@@ -25,6 +25,7 @@ describe('Refresh Token Functionality', () => {
         password: 'hashedpassword.salt',
         firstName: 'John',
         lastName: 'Doe',
+        lastLoginAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
     };
