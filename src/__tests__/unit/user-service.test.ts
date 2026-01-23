@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { User } from '../../entities/user';
+import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import {
@@ -13,6 +14,7 @@ describe('UserService', () => {
     let userService: UserServiceImpl;
     let mockUserRepository: jest.Mocked<UserRepository>;
     let mockPasswordManager: jest.Mocked<PasswordManagerService>;
+    let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
 
     const mockUser: User = {
         id: 'test-uuid-123',
@@ -37,9 +39,17 @@ describe('UserService', () => {
             compare: jest.fn(),
         };
 
+        mockRefreshTokenRepository = {
+            create: jest.fn(),
+            findByToken: jest.fn(),
+            revokeByToken: jest.fn(),
+            revokeAllForUser: jest.fn(),
+        };
+
         userService = new UserServiceImpl(
             mockUserRepository,
-            mockPasswordManager
+            mockPasswordManager,
+            mockRefreshTokenRepository
         );
     });
 
@@ -84,19 +94,23 @@ describe('UserService', () => {
             password: 'Password123',
         };
 
-        it('should authenticate user and return token', async () => {
+        it('should authenticate user and return tokens', async () => {
             mockUserRepository.findByEmail.mockResolvedValue(mockUser);
             mockPasswordManager.compare.mockResolvedValue(true);
+            mockRefreshTokenRepository.create.mockResolvedValue({
+                token: 'refresh-token-123',
+            });
 
             const result = await userService.authenticate(credentials);
 
             expect(result.user).not.toHaveProperty('password');
             expect(result.user.email).toBe(mockUser.email);
-            expect(result.token).toBeDefined();
+            expect(result.accessToken).toBeDefined();
+            expect(result.refreshToken).toBe('refresh-token-123');
 
-            // Verify token is valid
+            // Verify access token is valid
             const decoded = jwt.verify(
-                result.token,
+                result.accessToken,
                 process.env.JWT_SECRET || 'test-jwt-secret'
             ) as { userId: string; email: string };
             expect(decoded.userId).toBe(mockUser.id);

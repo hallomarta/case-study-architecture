@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { RefreshToken } from './entities/refresh-token';
 import { User } from './entities/user';
 
 const dataSourceOptions = {
@@ -8,7 +9,7 @@ const dataSourceOptions = {
     username: process.env.DATABASE_USER || 'postgres',
     password: process.env.DATABASE_PASSWORD || 'your_password',
     database: process.env.DATABASE_NAME || 'case_study_db',
-    entities: [User],
+    entities: [User, RefreshToken],
     migrations: ['dist/src/migrations/*.js'],
     migrationsTableName: 'migrations',
     synchronize: false, // Use migrations instead

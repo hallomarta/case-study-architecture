@@ -9,7 +9,12 @@ import {
     PasswordManagerService,
     PasswordManagerServiceImpl,
 } from './src/services/index';
-import { UserRepository, UserRepositoryImpl } from './src/repositories/index';
+import {
+    RefreshTokenRepository,
+    RefreshTokenRepositoryImpl,
+    UserRepository,
+    UserRepositoryImpl,
+} from './src/repositories/index';
 
 import { TYPES } from './src/lib/index';
 
@@ -27,3 +32,6 @@ diContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
 
 // bind repositories
 diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+diContainer
+    .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
+    .to(RefreshTokenRepositoryImpl);

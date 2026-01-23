@@ -14,6 +14,7 @@ import { TYPES } from '../lib/types';
 import type { AuthenticatedRequest } from '../middleware/auth.middleware';
 import {
     loginUserSchema,
+    refreshTokenSchema,
     registerUserSchema,
     updateProfileSchema,
 } from '../schemas/user.schema';
@@ -49,6 +50,54 @@ export class UserController {
 
         const authResult = await this.userService.authenticate(result.data);
         return res.status(200).json(authResult);
+    }
+
+    @Post('/refresh')
+    async refresh(
+        @Body() body: unknown,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const result = refreshTokenSchema.safeParse(body);
+        if (!result.success) {
+            throw new ValidationError(result.error);
+        }
+
+        const authResult = await this.userService.refreshTokens(
+            result.data.refreshToken
+        );
+        return res.status(200).json(authResult);
+    }
+
+    @Post('/logout')
+    async logout(
+        @Body() body: unknown,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const result = refreshTokenSchema.safeParse(body);
+        if (!result.success) {
+            throw new ValidationError(result.error);
+        }
+
+        await this.userService.logout(result.data.refreshToken);
+        return res.status(200).json({ message: 'Logged out successfully' });
+    }
+
+    @Post('/logout-all')
+    async logoutAll(
+        @Req() req: Request,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const authenticatedReq = req as AuthenticatedRequest;
+        const userId = authenticatedReq.user?.userId;
+
+        if (!userId) {
+            throw new UnauthorizedError();
+        }
+
+        await this.userService.logoutAll(userId);
+        return res
+            .status(200)
+            .json({ message: 'Logged out from all devices successfully' });
     }
 
     @Get('/profile')

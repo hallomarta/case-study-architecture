@@ -52,6 +52,7 @@ dotenv.config();
 
         // Apply auth middleware to protected routes
         server.use('/partner-app/api/users/profile', authMiddleware);
+        server.use('/partner-app/api/users/logout-all', authMiddleware);
 
         server.use('/partner-app/api', app);
 

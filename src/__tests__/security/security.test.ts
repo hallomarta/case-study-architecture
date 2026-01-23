@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { User } from '../../entities/user';
+import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import { PasswordManagerServiceImpl } from '../../services/password-manager-service';
@@ -79,6 +80,7 @@ describe('Security Tests', () => {
         let userService: UserServiceImpl;
         let mockUserRepository: jest.Mocked<UserRepository>;
         let mockPasswordManager: jest.Mocked<PasswordManagerService>;
+        let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
 
         const mockUser: User = {
             id: 'user-uuid-123',
@@ -103,9 +105,19 @@ describe('Security Tests', () => {
                 compare: jest.fn(),
             };
 
+            mockRefreshTokenRepository = {
+                create: jest
+                    .fn()
+                    .mockResolvedValue({ token: 'mock-refresh-token' }),
+                findByToken: jest.fn(),
+                revokeByToken: jest.fn(),
+                revokeAllForUser: jest.fn(),
+            };
+
             userService = new UserServiceImpl(
                 mockUserRepository,
-                mockPasswordManager
+                mockPasswordManager,
+                mockRefreshTokenRepository
             );
         });
 
@@ -118,7 +130,10 @@ describe('Security Tests', () => {
                 password: 'Password123',
             });
 
-            const decoded = jwt.decode(result.token) as Record<string, unknown>;
+            const decoded = jwt.decode(result.accessToken) as Record<
+                string,
+                unknown
+            >;
 
             // Should NOT contain sensitive data
             expect(decoded).not.toHaveProperty('password');
@@ -148,7 +163,7 @@ describe('Security Tests', () => {
                 password: 'Password123',
             });
 
-            const decoded = jwt.decode(result.token) as {
+            const decoded = jwt.decode(result.accessToken) as {
                 iat: number;
                 exp: number;
             };
@@ -220,6 +235,7 @@ describe('Security Tests', () => {
         let userService: UserServiceImpl;
         let mockUserRepository: jest.Mocked<UserRepository>;
         let mockPasswordManager: jest.Mocked<PasswordManagerService>;
+        let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
 
         const mockUser: User = {
             id: 'user-uuid-123',
@@ -244,9 +260,19 @@ describe('Security Tests', () => {
                 compare: jest.fn(),
             };
 
+            mockRefreshTokenRepository = {
+                create: jest
+                    .fn()
+                    .mockResolvedValue({ token: 'mock-refresh-token' }),
+                findByToken: jest.fn(),
+                revokeByToken: jest.fn(),
+                revokeAllForUser: jest.fn(),
+            };
+
             userService = new UserServiceImpl(
                 mockUserRepository,
-                mockPasswordManager
+                mockPasswordManager,
+                mockRefreshTokenRepository
             );
         });
 

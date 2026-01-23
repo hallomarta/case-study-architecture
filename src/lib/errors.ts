@@ -56,6 +56,13 @@ export class InvalidCredentialsError extends UnauthorizedError {
     }
 }
 
+export class InvalidRefreshTokenError extends UnauthorizedError {
+    constructor() {
+        super('Invalid or expired refresh token');
+        this.name = 'InvalidRefreshTokenError';
+    }
+}
+
 export class UserNotFoundError extends NotFoundError {
     constructor() {
         super('User not found');

@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { User } from '../../entities/user';
 import { TYPES } from '../../lib/types';
 import { authMiddleware } from '../../middleware/auth.middleware';
+import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import { PasswordManagerServiceImpl } from '../../services/password-manager-service';
@@ -14,6 +15,7 @@ import { UserServiceImpl } from '../../services/user-service';
 describe('User Controller Integration Tests', () => {
     let app: Express;
     let mockUserRepository: jest.Mocked<UserRepository>;
+    let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
     let passwordManager: PasswordManagerService;
     let container: Container;
 
@@ -39,6 +41,15 @@ describe('User Controller Integration Tests', () => {
             update: jest.fn(),
         };
 
+        mockRefreshTokenRepository = {
+            create: jest
+                .fn()
+                .mockResolvedValue({ token: 'mock-refresh-token' }),
+            findByToken: jest.fn(),
+            revokeByToken: jest.fn(),
+            revokeAllForUser: jest.fn(),
+        };
+
         // Use real password manager for integration tests
         passwordManager = new PasswordManagerServiceImpl();
 
@@ -47,6 +58,9 @@ describe('User Controller Integration Tests', () => {
         container
             .bind<UserRepository>(TYPES.UserRepository)
             .toConstantValue(mockUserRepository);
+        container
+            .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
+            .toConstantValue(mockRefreshTokenRepository);
         container
             .bind<PasswordManagerService>(TYPES.PasswordManagerService)
             .toConstantValue(passwordManager);
@@ -135,6 +149,50 @@ describe('User Controller Integration Tests', () => {
                 ) {
                     return res.status(401).json({ error: error.message });
                 }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        // Refresh endpoint
+        app.post('/users/refresh', async (req, res) => {
+            try {
+                const { refreshToken } = req.body;
+
+                if (!refreshToken) {
+                    return res.status(400).json({
+                        errors: [{ message: 'Refresh token is required' }],
+                    });
+                }
+
+                const result = await userService.refreshTokens(refreshToken);
+                return res.status(200).json(result);
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'InvalidRefreshTokenError'
+                ) {
+                    return res.status(401).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        // Logout endpoint
+        app.post('/users/logout', async (req, res) => {
+            try {
+                const { refreshToken } = req.body;
+
+                if (!refreshToken) {
+                    return res.status(400).json({
+                        errors: [{ message: 'Refresh token is required' }],
+                    });
+                }
+
+                await userService.logout(refreshToken);
+                return res
+                    .status(200)
+                    .json({ message: 'Logged out successfully' });
+            } catch {
                 return res.status(500).json({ error: 'Internal server error' });
             }
         });
@@ -277,7 +335,7 @@ describe('User Controller Integration Tests', () => {
     });
 
     describe('POST /users/login', () => {
-        it('should login successfully and return token', async () => {
+        it('should login successfully and return tokens', async () => {
             const credentials = {
                 email: 'test@example.com',
                 password: 'Password123',
@@ -295,7 +353,8 @@ describe('User Controller Integration Tests', () => {
                 .send(credentials);
 
             expect(response.status).toBe(200);
-            expect(response.body.token).toBeDefined();
+            expect(response.body.accessToken).toBeDefined();
+            expect(response.body.refreshToken).toBeDefined();
             expect(response.body.user).toBeDefined();
             expect(response.body.user).not.toHaveProperty('password');
         });
@@ -321,6 +380,73 @@ describe('User Controller Integration Tests', () => {
                 .send(credentials);
 
             expect(response.status).toBe(401);
+        });
+    });
+
+    describe('POST /users/refresh', () => {
+        it('should return new tokens for valid refresh token', async () => {
+            const mockUser = createMockUser();
+            const futureDate = new Date(Date.now() + 1000 * 60 * 60 * 24);
+
+            mockRefreshTokenRepository.findByToken.mockResolvedValue({
+                id: 'token-id',
+                token: 'valid-refresh-token',
+                userId: mockUser.id,
+                expiresAt: futureDate,
+                revoked: false,
+                createdAt: new Date(),
+            });
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockRefreshTokenRepository.create.mockResolvedValue({
+                token: 'new-refresh-token',
+            });
+
+            const response = await request(app)
+                .post('/users/refresh')
+                .send({ refreshToken: 'valid-refresh-token' });
+
+            expect(response.status).toBe(200);
+            expect(response.body.accessToken).toBeDefined();
+            expect(response.body.refreshToken).toBe('new-refresh-token');
+            expect(
+                mockRefreshTokenRepository.revokeByToken
+            ).toHaveBeenCalledWith('valid-refresh-token');
+        });
+
+        it('should return 401 for invalid refresh token', async () => {
+            mockRefreshTokenRepository.findByToken.mockResolvedValue(null);
+
+            const response = await request(app)
+                .post('/users/refresh')
+                .send({ refreshToken: 'invalid-token' });
+
+            expect(response.status).toBe(401);
+        });
+
+        it('should return 400 when no refresh token provided', async () => {
+            const response = await request(app).post('/users/refresh').send({});
+
+            expect(response.status).toBe(400);
+        });
+    });
+
+    describe('POST /users/logout', () => {
+        it('should logout successfully', async () => {
+            const response = await request(app)
+                .post('/users/logout')
+                .send({ refreshToken: 'token-to-revoke' });
+
+            expect(response.status).toBe(200);
+            expect(response.body.message).toBe('Logged out successfully');
+            expect(
+                mockRefreshTokenRepository.revokeByToken
+            ).toHaveBeenCalledWith('token-to-revoke');
+        });
+
+        it('should return 400 when no refresh token provided', async () => {
+            const response = await request(app).post('/users/logout').send({});
+
+            expect(response.status).toBe(400);
         });
     });
 
