@@ -1,14 +1,18 @@
-import {
-    controller,
-    httpGet,
-    BaseHttpController,
-} from 'inversify-express-utils';
+import { Controller, Get } from '@inversifyjs/http-core';
 
-@controller('/health-check')
-export abstract class BaseController extends BaseHttpController {
-    // service health check
-    @httpGet('/')
-    public async healthCheck() {
-        return this.json({ message: 'Service is up and running' }, 200);
+@Controller('/health-check')
+export class HealthCheckController {
+    @Get('/')
+    public healthCheck(): { message: string } {
+        return { message: 'Service is up and running' };
+    }
+}
+
+// Base class for controllers that need common functionality
+export abstract class BaseController {
+    protected json<T>(data: T, _statusCode?: number): T {
+        // In the new framework, returning the data directly is sufficient
+        // The framework handles JSON serialization
+        return data;
     }
 }

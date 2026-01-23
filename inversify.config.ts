@@ -1,7 +1,7 @@
 import { Container } from 'inversify';
 
-import './src/lib/base-controller';
-import './src/controllers/index';
+import { HealthCheckController } from './src/lib/base-controller';
+import { UserController } from './src/controllers/user-controller';
 
 import {
     UserService,
@@ -14,6 +14,10 @@ import { UserRepository, UserRepositoryImpl } from './src/repositories/index';
 import { TYPES } from './src/lib/index';
 
 export const diContainer = new Container();
+
+// bind controllers (required in the new Inversify HTTP framework)
+diContainer.bind(HealthCheckController).toSelf().inSingletonScope();
+diContainer.bind(UserController).toSelf().inSingletonScope();
 
 // bind services
 diContainer

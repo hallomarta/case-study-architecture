@@ -1,8 +1,7 @@
-import { json } from 'body-parser';
-
 import 'reflect-metadata';
 import dotenv from 'dotenv';
-import { InversifyExpressServer } from 'inversify-express-utils';
+import express from 'express';
+import { InversifyExpressHttpAdapter } from '@inversifyjs/http-express';
 
 import { getDataSource } from './typeormconfig';
 
@@ -19,15 +18,17 @@ dotenv.config();
         console.log('Database connected successfully');
         diContainer.bind(TYPES.DB).toConstantValue(dataSource);
 
-        // Create app server
-        const app = new InversifyExpressServer(diContainer, null, {
-            rootPath: '/partner-app/api',
-        });
-        app.setConfig((app) => {
-            app.use(json());
+        // Create app server using the new Inversify HTTP adapter
+        const adapter = new InversifyExpressHttpAdapter(diContainer, {
+            logger: true,
+            useJson: true,
         });
 
-        const server = app.build();
+        const app: express.Application = await adapter.build();
+
+        // Mount routes under /partner-app/api
+        const server = express();
+        server.use('/partner-app/api', app);
 
         const PORT = process.env.PORT || 9000;
 
