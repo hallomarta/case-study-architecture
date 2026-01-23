@@ -193,6 +193,7 @@ All endpoints are versioned under `/v1` to enable future API evolution without b
 
 2. Login: POST /v1/users/login
    → Returns { user, accessToken, refreshToken }
+   → Updates lastLoginAt timestamp
 
 3. Access Protected Route: GET /v1/users/profile
    → Header: Authorization: Bearer <accessToken>
@@ -222,6 +223,23 @@ All endpoints are versioned under `/v1` to enable future API evolution without b
    → Requires current password
    → Revokes all refresh tokens
 ```
+
+### User Entity
+
+The User entity tracks the following fields:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | UUID | Auto-generated unique identifier |
+| `email` | string | Unique email address |
+| `password` | string | Hashed password (never returned in responses) |
+| `firstName` | string | User's first name |
+| `lastName` | string | User's last name |
+| `lastLoginAt` | timestamp | Last successful login timestamp (null until first login) |
+| `createdAt` | timestamp | Account creation timestamp |
+| `updatedAt` | timestamp | Last profile update timestamp |
+
+The `lastLoginAt` field is automatically updated on each successful authentication via the login endpoint.
 
 ### Complete Endpoint Reference
 

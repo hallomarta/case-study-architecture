@@ -33,6 +33,9 @@ dotenv.config();
         // Mount routes under /partner-app/api
         const server = express();
 
+        // Trust proxy (for rate limiting behind Traefik/nginx)
+        server.set('trust proxy', 1);
+
         // Security middleware
         server.use(helmet());
         server.use(

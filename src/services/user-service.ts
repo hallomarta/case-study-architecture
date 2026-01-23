@@ -125,12 +125,15 @@ export class UserServiceImpl implements UserService {
             throw new InvalidCredentialsError();
         }
 
+        // Update last login timestamp
+        await this.userRepository.update(user.id, { lastLoginAt: new Date() });
+
         // Generate tokens
         const { accessToken, refreshToken } = await this.generateTokens(user);
 
         // Return user without password and tokens
         const { password: _, ...userWithoutPassword } = user;
-        return { user: userWithoutPassword, accessToken, refreshToken };
+        return { user: { ...userWithoutPassword, lastLoginAt: new Date() }, accessToken, refreshToken };
     }
 
     async refreshTokens(refreshToken: string): Promise<AuthResponse> {

@@ -23,6 +23,9 @@ export class User {
     @Column('varchar')
     lastName: string;
 
+    @Column('timestamp', { nullable: true })
+    lastLoginAt: Date | null;
+
     @CreateDateColumn()
     createdAt: Date;
 
