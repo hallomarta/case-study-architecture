@@ -268,6 +268,7 @@ All endpoints are versioned under `/api/v1` to enable future API evolution witho
 - **Node.js App**: Hot-reloading with tsx
 - **pgAdmin**: Database management UI
 - **Traefik**: Reverse proxy with hostname routing
+- **Mailhog**: Email testing (captures all outgoing emails)
 
 ### Available Commands
 
@@ -289,14 +290,24 @@ yarn lint:fix           # Fix linting issues
 | Swagger JSON | http://localhost:9000/api-docs.json |
 | pgAdmin | http://localhost:5050 |
 | Traefik Dashboard | http://localhost:8280 |
+| Mailhog (Email UI) | http://localhost:8025 |
 
 ## Future Improvements
 
 If this were a production system, I would add:
 
-1. **Email Integration**: Real email sending for password reset
-2. **Account Lockout**: Lock account after N failed attempts
-3. **Password History**: Prevent reuse of recent passwords
-4. **2FA Support**: TOTP or SMS verification
-5. **Audit Logging**: Track login attempts and profile changes
-6. **Session Management UI**: Allow users to see/revoke active sessions
+1. **Account Lockout**: Lock account after N failed attempts
+2. **Password History**: Prevent reuse of recent passwords
+3. **2FA Support**: TOTP or SMS verification
+4. **Audit Logging**: Track login attempts and profile changes
+5. **Session Management UI**: Allow users to see/revoke active sessions
+
+## Email Testing with Mailhog
+
+Mailhog captures all outgoing emails in development. When a password reset is requested:
+
+1. The app generates a reset token and sends an email via SMTP
+2. Mailhog intercepts the email (no actual email is sent)
+3. View the email at http://localhost:8025
+
+This allows testing the full password reset flow without a real email server.

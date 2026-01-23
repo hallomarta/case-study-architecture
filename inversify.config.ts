@@ -4,12 +4,16 @@ import { HealthCheckController } from './src/lib/base-controller';
 import { UserController } from './src/controllers/user-controller';
 
 import {
-    UserService,
-    UserServiceImpl,
+    EmailService,
+    EmailServiceImpl,
     PasswordManagerService,
     PasswordManagerServiceImpl,
+    UserService,
+    UserServiceImpl,
 } from './src/services/index';
 import {
+    PasswordResetTokenRepository,
+    PasswordResetTokenRepositoryImpl,
     RefreshTokenRepository,
     RefreshTokenRepositoryImpl,
     UserRepository,
@@ -28,6 +32,10 @@ diContainer.bind(UserController).toSelf().inSingletonScope();
 diContainer
     .bind<PasswordManagerService>(TYPES.PasswordManagerService)
     .to(PasswordManagerServiceImpl);
+diContainer
+    .bind<EmailService>(TYPES.EmailService)
+    .to(EmailServiceImpl)
+    .inSingletonScope();
 diContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
 
 // bind repositories
@@ -35,3 +43,6 @@ diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
 diContainer
     .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
     .to(RefreshTokenRepositoryImpl);
+diContainer
+    .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
+    .to(PasswordResetTokenRepositoryImpl);

@@ -10,6 +10,7 @@ import {
 } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { TYPES } from '../lib/types';
+import type { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import type { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import type { UserRepository } from '../repositories/user-repository';
 import type {
@@ -19,6 +20,7 @@ import type {
     ResetPasswordDto,
     UpdateProfileDto,
 } from '../schemas/user.schema';
+import type { EmailService } from './email-service';
 import type { PasswordManagerService } from './password-manager-service';
 
 // Re-export errors for backward compatibility
@@ -57,6 +59,7 @@ export class UserServiceImpl implements UserService {
     private readonly jwtSecret: string;
     private readonly jwtExpiresIn: number;
     private readonly refreshExpiresIn: number;
+    private readonly resetTokenExpiresIn: number; // 1 hour in milliseconds
 
     constructor(
         @inject(TYPES.UserRepository)
@@ -64,7 +67,11 @@ export class UserServiceImpl implements UserService {
         @inject(TYPES.PasswordManagerService)
         private passwordManager: PasswordManagerService,
         @inject(TYPES.RefreshTokenRepository)
-        private refreshTokenRepository: RefreshTokenRepository
+        private refreshTokenRepository: RefreshTokenRepository,
+        @inject(TYPES.PasswordResetTokenRepository)
+        private passwordResetTokenRepository: PasswordResetTokenRepository,
+        @inject(TYPES.EmailService)
+        private emailService: EmailService
     ) {
         this.jwtSecret = process.env.JWT_SECRET || 'default-secret-change-me';
         this.jwtExpiresIn = parseInt(process.env.JWT_EXPIRES_IN || '3600', 10);
@@ -73,6 +80,8 @@ export class UserServiceImpl implements UserService {
             process.env.JWT_REFRESH_EXPIRES_IN || '604800',
             10
         );
+        // Password reset token expiry: 1 hour
+        this.resetTokenExpiresIn = 60 * 60 * 1000;
     }
 
     async register(userData: RegisterUserDto): Promise<Omit<User, 'password'>> {
@@ -183,18 +192,33 @@ export class UserServiceImpl implements UserService {
     /**
      * Request a password reset for the given email.
      * Always returns success to prevent email enumeration attacks.
-     * In production, this would send an email with a reset link.
+     * Sends an email with a reset link if the user exists.
      */
     async requestPasswordReset(email: string): Promise<void> {
         const user = await this.userRepository.findByEmail(email);
 
         if (user) {
-            // In production: generate reset token, store it, send email
-            // For now, just log that a reset was requested
-            logger.info(
-                { userId: user.id, email: user.email },
-                'Password reset requested - would send email in production'
+            // Generate reset token
+            const expiresAt = new Date(Date.now() + this.resetTokenExpiresIn);
+            const { token } = await this.passwordResetTokenRepository.create(
+                user.id,
+                expiresAt
             );
+
+            // Send password reset email
+            try {
+                await this.emailService.sendPasswordResetEmail(user.email, token);
+                logger.info(
+                    { userId: user.id, email: user.email },
+                    'Password reset email sent'
+                );
+            } catch (error) {
+                logger.error(
+                    { error, userId: user.id, email: user.email },
+                    'Failed to send password reset email'
+                );
+                // Don't throw - we don't want to reveal if email sending failed
+            }
         } else {
             // Log but don't reveal that user doesn't exist
             logger.info(
@@ -208,27 +232,39 @@ export class UserServiceImpl implements UserService {
 
     /**
      * Reset password using a reset token.
-     * In production, this would validate the token from the database.
+     * Validates the token from the database and updates the password.
      */
     async resetPassword(data: ResetPasswordDto): Promise<void> {
-        // In production: validate token from database, check expiry
-        // For now, we'll use a simple stub that rejects all tokens
-        // since we don't have a reset token storage mechanism yet
+        // Find the reset token
+        const resetToken = await this.passwordResetTokenRepository.findByToken(
+            data.token
+        );
 
-        // Stub: For demonstration, accept a specific test token
-        if (data.token === 'valid-test-token') {
-            // This is a placeholder - in production, you'd:
-            // 1. Look up the token in the database
-            // 2. Find the associated user
-            // 3. Update their password
-            // 4. Invalidate the token
-            logger.info(
-                'Password reset with valid token - stub implementation'
-            );
-            return;
+        if (!resetToken) {
+            throw new InvalidResetTokenError();
         }
 
-        throw new InvalidResetTokenError();
+        // Find the user
+        const user = await this.userRepository.findById(resetToken.userId);
+        if (!user) {
+            throw new InvalidResetTokenError();
+        }
+
+        // Hash the new password
+        const hashedPassword = await this.passwordManager.toHash(
+            data.password
+        );
+
+        // Update the user's password
+        await this.userRepository.update(user.id, { password: hashedPassword });
+
+        // Mark the token as used
+        await this.passwordResetTokenRepository.markAsUsed(data.token);
+
+        // Revoke all refresh tokens for security
+        await this.refreshTokenRepository.revokeAllForUser(user.id);
+
+        logger.info({ userId: user.id }, 'Password reset successfully');
     }
 
     /**
