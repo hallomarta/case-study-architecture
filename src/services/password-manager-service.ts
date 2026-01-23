@@ -1,6 +1,6 @@
-import { scrypt, randomBytes } from 'crypto';
+import { randomBytes, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
 import { injectable } from 'inversify';
-import { promisify } from 'util';
 
 export interface PasswordManagerService {
     toHash(password: string): Promise<string>;

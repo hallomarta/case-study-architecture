@@ -1,2 +1,2 @@
-export { HealthCheckController, BaseController } from './base-controller';
+export { BaseController, HealthCheckController } from './base-controller';
 export * from './types';

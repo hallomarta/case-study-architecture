@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner, Table } from 'typeorm';
+import { type MigrationInterface, type QueryRunner, Table } from 'typeorm';
 
 export class CreateUsersTable1737654000000 implements MigrationInterface {
     name = 'CreateUsersTable1737654000000';

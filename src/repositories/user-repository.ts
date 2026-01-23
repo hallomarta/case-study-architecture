@@ -1,5 +1,5 @@
-import { injectable, inject } from 'inversify';
-import { DataSource, Repository } from 'typeorm';
+import { inject, injectable } from 'inversify';
+import type { DataSource, Repository } from 'typeorm';
 import { User } from '../entities/user';
 import { TYPES } from '../lib/types';
 import type { RegisterUserDto, UpdateProfileDto } from '../schemas/user.schema';

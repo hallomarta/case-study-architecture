@@ -1,34 +1,32 @@
-import { Request, Response as ExpressResponse } from 'express';
-import { inject } from 'inversify';
 import {
-    Controller,
-    Post,
-    Get,
-    Put,
     Body,
-    Response,
+    Controller,
+    Get,
+    Post,
+    Put,
     Request as Req,
+    Response,
 } from '@inversifyjs/http-core';
+import type { Response as ExpressResponse, Request } from 'express';
+import { inject } from 'inversify';
+import { ZodError } from 'zod';
 import { TYPES } from '../lib/types';
+import type { AuthenticatedRequest } from '../middleware/auth.middleware';
+import {
+    loginUserSchema,
+    registerUserSchema,
+    updateProfileSchema,
+} from '../schemas/user.schema';
 import type { UserService } from '../services/user-service';
 import {
     EmailAlreadyExistsError,
     InvalidCredentialsError,
     UserNotFoundError,
 } from '../services/user-service';
-import {
-    registerUserSchema,
-    loginUserSchema,
-    updateProfileSchema,
-} from '../schemas/user.schema';
-import { ZodError } from 'zod';
-import type { AuthenticatedRequest } from '../middleware/auth.middleware';
 
 @Controller('/users')
 export class UserController {
-    constructor(
-        @inject(TYPES.UserService) private userService: UserService
-    ) {}
+    constructor(@inject(TYPES.UserService) private userService: UserService) {}
 
     @Post('/register')
     async register(

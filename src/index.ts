@@ -1,13 +1,11 @@
 import 'reflect-metadata';
+import { InversifyExpressHttpAdapter } from '@inversifyjs/http-express';
 import dotenv from 'dotenv';
 import express from 'express';
-import { InversifyExpressHttpAdapter } from '@inversifyjs/http-express';
-
-import { getDataSource } from './typeormconfig';
-
 import { diContainer } from '../inversify.config';
 import { TYPES } from './lib/index';
 import { authMiddleware } from './middleware/auth.middleware';
+import { getDataSource } from './typeormconfig';
 
 dotenv.config();
 

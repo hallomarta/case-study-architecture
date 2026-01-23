@@ -1,14 +1,14 @@
-import { injectable, inject } from 'inversify';
+import { inject, injectable } from 'inversify';
 import jwt from 'jsonwebtoken';
+import type { User } from '../entities/user';
 import { TYPES } from '../lib/types';
 import type { UserRepository } from '../repositories/user-repository';
-import type { PasswordManagerService } from './password-manager-service';
 import type {
-    RegisterUserDto,
     LoginUserDto,
+    RegisterUserDto,
     UpdateProfileDto,
 } from '../schemas/user.schema';
-import type { User } from '../entities/user';
+import type { PasswordManagerService } from './password-manager-service';
 
 export interface AuthResponse {
     user: Omit<User, 'password'>;
@@ -55,9 +55,7 @@ export class UserServiceImpl implements UserService {
         private passwordManager: PasswordManagerService
     ) {}
 
-    async register(
-        userData: RegisterUserDto
-    ): Promise<Omit<User, 'password'>> {
+    async register(userData: RegisterUserDto): Promise<Omit<User, 'password'>> {
         // Check if email already exists
         const existingUser = await this.userRepository.findByEmail(
             userData.email

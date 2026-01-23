@@ -5,10 +5,12 @@ const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 export const registerUserSchema = z.object({
     email: z.string().email('Invalid email format'),
-    password: z.string().regex(
-        passwordRegex,
-        'Password must be at least 8 characters with uppercase, lowercase, and number'
-    ),
+    password: z
+        .string()
+        .regex(
+            passwordRegex,
+            'Password must be at least 8 characters with uppercase, lowercase, and number'
+        ),
     firstName: z.string().min(1, 'First name is required'),
     lastName: z.string().min(1, 'Last name is required'),
 });
