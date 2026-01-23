@@ -5,7 +5,9 @@ import dotenv from 'dotenv';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 import { diContainer } from '../inversify.config';
+import { swaggerSpec } from './config/swagger';
 import { logger, TYPES } from './lib/index';
 import { authMiddleware, errorHandler, notFoundHandler } from './middleware';
 import { getDataSource } from './typeormconfig';
@@ -39,6 +41,13 @@ dotenv.config();
                 credentials: true,
             })
         );
+
+        // Swagger API documentation
+        server.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+        server.get('/api-docs.json', (_req, res) => {
+            res.setHeader('Content-Type', 'application/json');
+            res.send(swaggerSpec);
+        });
 
         // Rate limiting for auth endpoints
         const authLimiter = rateLimit({

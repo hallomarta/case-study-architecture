@@ -1,5 +1,24 @@
 import { Controller, Get } from '@inversifyjs/http-core';
 
+/**
+ * @swagger
+ * /health-check:
+ *   get:
+ *     summary: Health check endpoint
+ *     description: Returns the health status of the service
+ *     tags: [System]
+ *     responses:
+ *       200:
+ *         description: Service is healthy
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Service is up and running
+ */
 @Controller('/health-check')
 export class HealthCheckController {
     @Get('/')
