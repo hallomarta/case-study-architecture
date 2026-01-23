@@ -18,7 +18,15 @@
     "docker:up": "docker compose --env-file .env.docker -f build/docker-compose.yml up --build",
     "docker:down": "docker compose -f build/docker-compose.yml down",
     "docker:logs": "docker compose -f build/docker-compose.yml logs -f app",
-    "docker:reset": "docker compose -f build/docker-compose.yml down -v"
+    "docker:reset": "docker compose -f build/docker-compose.yml down -v",
+    "migration:generate": "tsx node_modules/typeorm/cli.js migration:generate -d src/data-source.ts",
+    "migration:create": "tsx node_modules/typeorm/cli.js migration:create",
+    "migration:run": "tsx node_modules/typeorm/cli.js migration:run -d src/data-source.ts",
+    "migration:revert": "tsx node_modules/typeorm/cli.js migration:revert -d src/data-source.ts",
+    "migration:show": "tsx node_modules/typeorm/cli.js migration:show -d src/data-source.ts",
+    "docker:migration:run": "docker compose -f build/docker-compose.yml exec app yarn migration:run",
+    "docker:migration:revert": "docker compose -f build/docker-compose.yml exec app yarn migration:revert",
+    "docker:migration:show": "docker compose -f build/docker-compose.yml exec app yarn migration:show"
   },
   "devDependencies": {
     "@types/body-parser": "^1.19.6",
@@ -36,6 +44,7 @@
     "prettier": "^3.8.1",
     "supertest": "^7.2.2",
     "ts-jest": "^29.4.6",
+    "tsx": "^4.21.0",
     "typescript-eslint": "^8.53.1"
   },
   "dependencies": {
@@ -51,7 +60,8 @@
     "reflect-metadata": "^0.2.2",
     "rimraf": "^6.1.2",
     "typeorm": "^0.3.28",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "^4.3.6"
   },
   "lint-staged": {
     "src/**/*.ts": [
