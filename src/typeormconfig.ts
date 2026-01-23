@@ -1,6 +1,9 @@
 import { DataSource } from 'typeorm';
 import { RefreshToken } from './entities/refresh-token';
 import { User } from './entities/user';
+import { PinoTypeOrmLogger } from './lib/typeorm-logger';
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 const dataSourceOptions = {
     type: 'postgres' as const,
@@ -12,7 +15,8 @@ const dataSourceOptions = {
     entities: [User, RefreshToken],
     migrationsTableName: 'migrations',
     synchronize: false, // Use migrations instead
-    logging: process.env.NODE_ENV !== 'production',
+    logging: !isProduction, // Enable logging in non-production
+    logger: new PinoTypeOrmLogger({ logging: !isProduction }),
     migrationsRun: false, // Migrations are run separately (see Dockerfile.dev)
 };
 
