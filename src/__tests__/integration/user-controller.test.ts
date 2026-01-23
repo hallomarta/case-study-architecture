@@ -460,9 +460,9 @@ describe('User Controller Integration Tests', () => {
             const hashedPassword = await passwordManager.toHash(
                 credentials.password
             );
-            mockUserRepository.findByEmail.mockResolvedValue(
-                createMockUser({ password: hashedPassword })
-            );
+            const mockUser = createMockUser({ password: hashedPassword });
+            mockUserRepository.findByEmail.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
 
             const response = await request(app)
                 .post('/users/login')
@@ -508,6 +508,7 @@ describe('User Controller Integration Tests', () => {
                 id: 'token-id',
                 token: 'valid-refresh-token',
                 userId: mockUser.id,
+                user: mockUser,
                 expiresAt: futureDate,
                 revoked: false,
                 createdAt: new Date(),
@@ -701,6 +702,7 @@ describe('User Controller Integration Tests', () => {
                 id: 'reset-token-id',
                 token: 'hashed-token',
                 userId: mockUser.id,
+                user: mockUser,
                 expiresAt: new Date(Date.now() + 3600000),
                 used: false,
                 createdAt: new Date(),

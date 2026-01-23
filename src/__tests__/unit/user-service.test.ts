@@ -118,6 +118,7 @@ describe('UserService', () => {
             mockRefreshTokenRepository.create.mockResolvedValue({
                 token: 'refresh-token-123',
             });
+            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
 
             const result = await userService.authenticate(credentials);
 
@@ -158,7 +159,8 @@ describe('UserService', () => {
             mockRefreshTokenRepository.create.mockResolvedValue({
                 token: 'refresh-token-123',
             });
-            mockUserRepository.update.mockResolvedValue(mockUser);
+            const mockLoginTime = new Date();
+            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: mockLoginTime });
 
             const beforeLogin = new Date();
             const result = await userService.authenticate(credentials);
@@ -172,9 +174,9 @@ describe('UserService', () => {
 
             // Verify the returned user has lastLoginAt set
             expect(result.user.lastLoginAt).toBeDefined();
-            const loginTime = new Date(result.user.lastLoginAt as Date);
-            expect(loginTime.getTime()).toBeGreaterThanOrEqual(beforeLogin.getTime());
-            expect(loginTime.getTime()).toBeLessThanOrEqual(afterLogin.getTime());
+            const returnedLoginTime = new Date(result.user.lastLoginAt as Date);
+            expect(returnedLoginTime.getTime()).toBeGreaterThanOrEqual(beforeLogin.getTime());
+            expect(returnedLoginTime.getTime()).toBeLessThanOrEqual(afterLogin.getTime());
         });
     });
 

@@ -82,6 +82,7 @@ describe('Refresh Token Functionality', () => {
             mockRefreshTokenRepository.create.mockResolvedValue({
                 token: 'refresh-token-123',
             });
+            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
 
             const result = await userService.authenticate(credentials);
 
@@ -114,6 +115,7 @@ describe('Refresh Token Functionality', () => {
                 id: 'token-id',
                 token: validRefreshToken,
                 userId: mockUser.id,
+                user: mockUser,
                 expiresAt: futureDate,
                 revoked: false,
                 createdAt: new Date(),
@@ -147,6 +149,7 @@ describe('Refresh Token Functionality', () => {
                 id: 'token-id',
                 token: validRefreshToken,
                 userId: 'deleted-user-id',
+                user: mockUser, // This is a placeholder; findById will return null
                 expiresAt: futureDate,
                 revoked: false,
                 createdAt: new Date(),

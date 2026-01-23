@@ -348,10 +348,49 @@ If this were a production system, I would add:
 
 ## Email Testing with Mailhog
 
-Mailhog captures all outgoing emails in development. When a password reset is requested:
+Mailhog captures all outgoing emails in development, allowing you to test email functionality without a real mail server.
 
-1. The app generates a reset token and sends an email via SMTP
-2. Mailhog intercepts the email (no actual email is sent)
-3. View the email at http://localhost:8025
+### Accessing Mailhog
 
-This allows testing the full password reset flow without a real email server.
+- **Web UI**: http://localhost:8025 or http://mail.localhost
+- **SMTP**: localhost:1025 (used by the app)
+- **API**: http://localhost:8025/api/v2/messages
+
+### Testing Password Reset Flow
+
+1. **Request password reset**:
+   ```bash
+   curl -X POST http://localhost:9000/v1/users/forgot-password \
+     -H "Content-Type: application/json" \
+     -d '{"email":"user@example.com"}'
+   ```
+
+2. **View email in Mailhog UI**:
+   - Open http://localhost:8025
+   - Click on the "Password Reset Request" email
+   - Copy the reset token from the link
+
+3. **Or use the API to get the token**:
+   ```bash
+   # Get latest email
+   curl -s http://localhost:8025/api/v2/messages | jq '.items[0]'
+   
+   # Extract token from email body
+   curl -s http://localhost:8025/api/v2/messages | jq -r '.items[0].Content.Body'
+   ```
+
+4. **Reset the password**:
+   ```bash
+   curl -X POST http://localhost:9000/v1/users/reset-password \
+     -H "Content-Type: application/json" \
+     -d '{"token":"<token-from-email>","password":"NewPassword123"}'
+   ```
+
+### Mailhog API Reference
+
+| Endpoint | Description |
+|----------|-------------|
+| `GET /api/v2/messages` | List all messages |
+| `GET /api/v1/messages/{id}` | Get single message |
+| `DELETE /api/v1/messages/{id}` | Delete a message |
+| `DELETE /api/v1/messages` | Delete all messages |

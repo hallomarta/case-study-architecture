@@ -4,7 +4,7 @@ import { z } from 'zod';
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 
 export const registerUserSchema = z.object({
-    email: z.string().email('Invalid email format'),
+    email: z.email({ message: 'Invalid email format' }),
     password: z
         .string()
         .regex(
@@ -18,7 +18,7 @@ export const registerUserSchema = z.object({
 export type RegisterUserDto = z.infer<typeof registerUserSchema>;
 
 export const loginUserSchema = z.object({
-    email: z.string().email('Invalid email format'),
+    email: z.email({ message: 'Invalid email format' }),
     password: z.string().min(1, 'Password is required'),
 });
 
@@ -38,7 +38,7 @@ export const refreshTokenSchema = z.object({
 export type RefreshTokenDto = z.infer<typeof refreshTokenSchema>;
 
 export const forgotPasswordSchema = z.object({
-    email: z.string().email('Invalid email format'),
+    email: z.email({ message: 'Invalid email format' }),
 });
 
 export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;

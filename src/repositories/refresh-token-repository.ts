@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { inject, injectable } from 'inversify';
 import type { DataSource, Repository } from 'typeorm';
 import { RefreshToken } from '../entities/refresh-token';
@@ -20,15 +20,19 @@ export class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
     }
 
     /**
-     * Generate a random token and store its hash
+     * Generate a random token and store its hash.
+     * Returns the plain token to send to the client.
+     * The hashed token is stored in the database.
      */
     async create(userId: string, expiresAt: Date): Promise<{ token: string }> {
         // Generate a random token
-        const token = randomBytes(32).toString('hex');
+        const plainToken = randomBytes(32).toString('hex');
 
-        // Store the token (in production, you might want to hash this)
+        // Hash the token before storing
+        const hashedToken = this.hashToken(plainToken);
+
         const refreshToken = this.repository.create({
-            token,
+            token: hashedToken,
             userId,
             expiresAt,
             revoked: false,
@@ -36,15 +40,18 @@ export class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
 
         await this.repository.save(refreshToken);
 
-        return { token };
+        return { token: plainToken };
     }
 
     /**
-     * Find a valid (not expired, not revoked) refresh token
+     * Find a valid (not expired, not revoked) refresh token.
+     * The provided token is hashed before lookup.
      */
     async findByToken(token: string): Promise<RefreshToken | null> {
+        const hashedToken = this.hashToken(token);
+
         const refreshToken = await this.repository.findOne({
-            where: { token, revoked: false },
+            where: { token: hashedToken, revoked: false },
         });
 
         if (!refreshToken) {
@@ -60,10 +67,12 @@ export class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
     }
 
     /**
-     * Revoke a specific refresh token
+     * Revoke a specific refresh token.
+     * The provided token is hashed before lookup.
      */
     async revokeByToken(token: string): Promise<void> {
-        await this.repository.update({ token }, { revoked: true });
+        const hashedToken = this.hashToken(token);
+        await this.repository.update({ token: hashedToken }, { revoked: true });
     }
 
     /**
@@ -74,5 +83,12 @@ export class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
             { userId, revoked: false },
             { revoked: true }
         );
+    }
+
+    /**
+     * Hashes a token using SHA-256.
+     */
+    private hashToken(token: string): string {
+        return createHash('sha256').update(token).digest('hex');
     }
 }

@@ -111,6 +111,7 @@ describe('Password Reset Functionality', () => {
                 id: 'reset-token-id',
                 token: 'hashed-token',
                 userId: mockUser.id,
+                user: mockUser,
                 expiresAt: new Date(Date.now() + 3600000), // 1 hour from now
                 used: false,
                 createdAt: new Date(),
@@ -137,6 +138,7 @@ describe('Password Reset Functionality', () => {
                 id: 'reset-token-id',
                 token: 'hashed-token',
                 userId: 'non-existent-user',
+                user: mockUser, // This will be overridden by findById returning null
                 expiresAt: new Date(Date.now() + 3600000),
                 used: false,
                 createdAt: new Date(),
