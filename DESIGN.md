@@ -179,43 +179,65 @@ if (err instanceof ValidationError) {
 
 ## API Design
 
+### API Versioning
+
+All endpoints are versioned under `/api/v1` to enable future API evolution without breaking existing clients.
+
+**Base URL:** `http://localhost:9000/api/v1`
+
 ### Authentication Flow
 
 ```
-1. Register: POST /users/register
+1. Register: POST /api/v1/users/register
    → Returns user (without password)
 
-2. Login: POST /users/login
+2. Login: POST /api/v1/users/login
    → Returns { user, accessToken, refreshToken }
 
-3. Access Protected Route: GET /users/profile
+3. Access Protected Route: GET /api/v1/users/profile
    → Header: Authorization: Bearer <accessToken>
 
-4. Refresh Tokens: POST /users/refresh
+4. Refresh Tokens: POST /api/v1/users/refresh
    → Body: { refreshToken }
    → Returns new { user, accessToken, refreshToken }
 
-5. Logout: POST /users/logout
+5. Logout: POST /api/v1/users/logout
    → Revokes single refresh token
 
-6. Logout All: POST /users/logout-all (protected)
+6. Logout All: POST /api/v1/users/logout-all (protected)
    → Revokes all refresh tokens for user
 ```
 
 ### Password Management Flow
 
 ```
-1. Forgot Password: POST /users/forgot-password
+1. Forgot Password: POST /api/v1/users/forgot-password
    → Always returns success (prevents email enumeration)
    → Would send email in production
 
-2. Reset Password: POST /users/reset-password
+2. Reset Password: POST /api/v1/users/reset-password
    → Validates token, updates password
 
-3. Change Password: PUT /users/change-password (protected)
+3. Change Password: PUT /api/v1/users/change-password (protected)
    → Requires current password
    → Revokes all refresh tokens
 ```
+
+### Complete Endpoint Reference
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/v1/health-check` | No | Health check |
+| POST | `/api/v1/users/register` | No | Register new user |
+| POST | `/api/v1/users/login` | No | Login and get tokens |
+| POST | `/api/v1/users/refresh` | No | Refresh access token |
+| POST | `/api/v1/users/logout` | No | Logout (revoke refresh token) |
+| POST | `/api/v1/users/logout-all` | Yes | Logout from all devices |
+| GET | `/api/v1/users/profile` | Yes | Get user profile |
+| PUT | `/api/v1/users/profile` | Yes | Update user profile |
+| POST | `/api/v1/users/forgot-password` | No | Request password reset |
+| POST | `/api/v1/users/reset-password` | No | Reset password with token |
+| PUT | `/api/v1/users/change-password` | Yes | Change password |
 
 ## Testing Strategy
 
@@ -250,12 +272,23 @@ if (err instanceof ValidationError) {
 ### Available Commands
 
 ```bash
-yarn docker:up          # Start all services
+yarn docker:up          # Start all services (migrations run automatically)
 yarn docker:down        # Stop all services
-yarn docker:migration:run   # Run migrations in container
+yarn docker:reset       # Stop and remove volumes (fresh database)
+yarn docker:logs        # View app container logs
 yarn test:coverage      # Run tests with coverage
 yarn lint:fix           # Fix linting issues
 ```
+
+### Accessing Services
+
+| Service | URL |
+|---------|-----|
+| API | http://localhost:9000/api/v1 |
+| Swagger UI | http://localhost:9000/api-docs |
+| Swagger JSON | http://localhost:9000/api-docs.json |
+| pgAdmin | http://localhost:5050 |
+| Traefik Dashboard | http://localhost:8280 |
 
 ## Future Improvements
 

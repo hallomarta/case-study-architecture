@@ -57,10 +57,12 @@ src/
 ```
 
 ### Tech Stack
-- **Runtime:** Node.js with TypeScript
-- **Framework:** Express.js with inversify-express-utils
+- **Runtime:** Node.js 24 with TypeScript 5.9
+- **Framework:** Express.js 5 with @inversifyjs/http-express
 - **Database:** PostgreSQL with TypeORM
-- **DI Container:** Inversify
+- **DI Container:** Inversify 7
+- **Validation:** Zod
+- **Linting:** Biome
 - **Testing:** Jest with Supertest
 
 ---
@@ -98,10 +100,10 @@ Implement the `UserService` in `src/services/user-service.ts`:
 
 ### Task 5: User Controller
 Implement the `UserController` in `src/controllers/user-controller.ts`:
-- `POST /users/register` - Register a new user
-- `POST /users/login` - Authenticate and get JWT token
-- `GET /users/profile` - Get current user profile (protected)
-- `PUT /users/profile` - Update current user profile (protected)
+- `POST /api/v1/users/register` - Register a new user
+- `POST /api/v1/users/login` - Authenticate and get JWT token
+- `GET /api/v1/users/profile` - Get current user profile (protected)
+- `PUT /api/v1/users/profile` - Update current user profile (protected)
 
 ### Task 6: Authentication Middleware
 Create a middleware to protect routes that require authentication:
@@ -113,8 +115,8 @@ Create a middleware to protect routes that require authentication:
 ## 🔧 Getting Started
 
 ### Prerequisites
-- Node.js 18+
-- PostgreSQL database
+- Node.js 24+
+- PostgreSQL database (or use Docker)
 - Yarn package manager
 
 ### Installation
@@ -126,8 +128,34 @@ yarn install
 # Set up environment variables
 cp env.example .env
 
-# Start development server
+# Start development server (local)
 yarn dev
+
+# Or use Docker (recommended)
+yarn docker:up
+```
+
+### Docker Development (Recommended)
+
+The easiest way to run the service is with Docker:
+
+```bash
+# Start all services (PostgreSQL, app, pgAdmin, Traefik)
+yarn docker:up
+
+# Migrations run automatically on container startup
+
+# Access the API
+curl http://localhost:9000/api/v1/health-check
+
+# Access Swagger UI
+open http://localhost:9000/api-docs
+
+# Stop services
+yarn docker:down
+
+# Reset database
+yarn docker:reset
 ```
 
 ### Environment Variables
@@ -199,12 +227,13 @@ Your submission will be evaluated based on:
 
 These are optional but will be considered favorably:
 
-- [ ] Implement refresh token mechanism
-- [ ] Add rate limiting for login attempts
-- [ ] Implement password reset flow (endpoint structure only)
-- [ ] Add request validation using class-validator
-- [ ] Docker Compose setup for local development
-- [ ] API documentation with Swagger/OpenAPI
+- [x] Implement refresh token mechanism
+- [x] Add rate limiting for login attempts
+- [x] Implement password reset flow (endpoint structure only)
+- [x] Add request validation using Zod
+- [x] Docker Compose setup for local development
+- [x] API documentation with Swagger/OpenAPI
+- [x] API versioning (/api/v1)
 
 ---
 
