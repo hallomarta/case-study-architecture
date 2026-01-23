@@ -3,8 +3,11 @@ import {
     CreateDateColumn,
     Entity,
     Index,
+    JoinColumn,
+    ManyToOne,
     PrimaryGeneratedColumn,
 } from 'typeorm';
+import { User } from './user';
 
 @Entity({ name: 'refresh_tokens' })
 export class RefreshToken {
@@ -18,6 +21,10 @@ export class RefreshToken {
     @Index()
     @Column('uuid')
     userId: string;
+
+    @ManyToOne(() => User, { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'userId' })
+    user: User;
 
     @Column('timestamp')
     expiresAt: Date;

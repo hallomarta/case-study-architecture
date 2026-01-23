@@ -3,8 +3,11 @@ import {
     CreateDateColumn,
     Entity,
     Index,
+    JoinColumn,
+    ManyToOne,
     PrimaryGeneratedColumn,
 } from 'typeorm';
+import { User } from './user';
 
 @Entity({ name: 'password_reset_tokens' })
 export class PasswordResetToken {
@@ -18,6 +21,10 @@ export class PasswordResetToken {
     @Index()
     @Column('uuid')
     userId: string;
+
+    @ManyToOne(() => User, { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'userId' })
+    user: User;
 
     @Column('timestamp')
     expiresAt: Date;

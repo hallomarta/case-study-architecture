@@ -241,6 +241,32 @@ The User entity tracks the following fields:
 
 The `lastLoginAt` field is automatically updated on each successful authentication via the login endpoint.
 
+### Token Entities
+
+**RefreshToken** - Stores refresh tokens for JWT rotation:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | UUID | Auto-generated unique identifier |
+| `token` | string | Hashed token value |
+| `userId` | UUID | Foreign key to users (CASCADE delete) |
+| `expiresAt` | timestamp | Token expiration time |
+| `revoked` | boolean | Whether token has been revoked |
+| `createdAt` | timestamp | Token creation timestamp |
+
+**PasswordResetToken** - Stores password reset tokens:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | UUID | Auto-generated unique identifier |
+| `token` | string | Hashed token value |
+| `userId` | UUID | Foreign key to users (CASCADE delete) |
+| `expiresAt` | timestamp | Token expiration time (1 hour) |
+| `used` | boolean | Whether token has been used |
+| `createdAt` | timestamp | Token creation timestamp |
+
+Both token tables have foreign key constraints with `ON DELETE CASCADE`, meaning when a user is deleted, all their associated tokens are automatically removed.
+
 ### Complete Endpoint Reference
 
 | Method | Endpoint | Auth | Description |
