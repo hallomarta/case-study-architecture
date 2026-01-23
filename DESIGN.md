@@ -18,6 +18,141 @@ src/
 └── services/        # Business logic layer (includes EventBus)
 ```
 
+### System Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                                      CLIENT                                             │
+└─────────────────────────────────────────┬───────────────────────────────────────────────┘
+                                          │ HTTP Request
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                                 TRAEFIK (Reverse Proxy)                                 │
+│                            api.localhost → localhost:9000                               │
+└─────────────────────────────────────────┬───────────────────────────────────────────────┘
+                                          │
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                                EXPRESS SERVER (index.ts)                                │
+│  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
+│  │                              MIDDLEWARE STACK                                    │   │
+│  │  ┌─────────┐  ┌──────┐  ┌───────────┐  ┌──────────────┐  ┌───────────────────┐  │   │
+│  │  │ Helmet  │→ │ CORS │→ │ RateLimit │→ │ AuthMiddleware│→ │ GlobalErrorFilter │  │   │
+│  │  │(security)│  │      │  │ (5/15min) │  │ (JWT verify) │  │ (catch all errs) │  │   │
+│  │  └─────────┘  └──────┘  └───────────┘  └──────────────┘  └───────────────────┘  │   │
+│  └─────────────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────┬───────────────────────────────────────────────┘
+                                          │
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                          INVERSIFY HTTP ADAPTER (/v1 routes)                            │
+│                                                                                         │
+│  ┌────────────────────────────────────────────────────────────────────────────────────┐ │
+│  │                              CONTROLLERS                                           │ │
+│  │  ┌─────────────────────┐        ┌────────────────────────────────────────────────┐ │ │
+│  │  │ HealthCheckController│        │              UserController                    │ │ │
+│  │  │  GET /health-check  │        │  POST /register    POST /login                 │ │ │
+│  │  └─────────────────────┘        │  POST /refresh     POST /logout                │ │ │
+│  │                                 │  GET  /profile     PUT  /profile               │ │ │
+│  │                                 │  POST /forgot-password                         │ │ │
+│  │                                 │  POST /reset-password                          │ │ │
+│  │                                 │  PUT  /change-password                         │ │ │
+│  │                                 │  GET  /audit-logs                              │ │ │
+│  │                                 └────────────────────────────────────────────────┘ │ │
+│  └────────────────────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────┬───────────────────────────────────────────────┘
+                                          │ Zod Validation
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                             INVERSIFY DI CONTAINER                                      │
+│                                                                                         │
+│  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
+│  │                                SERVICES                                          │   │
+│  │  ┌──────────────────┐  ┌─────────────────────┐  ┌────────────────────────────┐  │   │
+│  │  │   UserService    │  │PasswordManagerService│  │      EmailService         │  │   │
+│  │  │                  │  │                     │  │                            │  │   │
+│  │  │ • register()     │  │ • hashPassword()    │  │ • sendPasswordResetEmail() │  │   │
+│  │  │ • login()        │  │ • verifyPassword()  │  │                            │  │   │
+│  │  │ • logout()       │  │                     │  │         ┌────────────┐     │  │   │
+│  │  │ • refreshTokens()│  └─────────────────────┘  │         │  Mailhog   │     │  │   │
+│  │  │ • forgotPassword()│                          │         │ (SMTP:1025)│     │  │   │
+│  │  │ • resetPassword() │                          │         └────────────┘     │  │   │
+│  │  │ • changePassword()│                          └────────────────────────────┘  │   │
+│  │  └────────┬─────────┘                                                           │   │
+│  └───────────┼──────────────────────────────────────────────────────────────────────┘   │
+│              │                                                                          │
+│              │ emit()                                                                   │
+│              ▼                                                                          │
+│  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
+│  │                               EVENT BUS                                          │   │
+│  │                         (Node.js EventEmitter)                                   │   │
+│  │                                                                                  │   │
+│  │  Events: user.registered | user.login.success | user.login.failed               │   │
+│  │          user.logout | user.password.reset.requested | user.password.reset.completed│
+│  └───────────────────────────────────────┬──────────────────────────────────────────┘   │
+│                                          │ on('auth.*')                                 │
+│                                          ▼                                              │
+│  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
+│  │                          AUDIT EVENT HANDLER                                     │   │
+│  │  ┌─────────────────────────────┐  ┌─────────────────────────────────────────┐   │   │
+│  │  │     Pino Logger             │  │      AuditLogRepository                 │   │   │
+│  │  │  (immediate, structured)    │  │    (async, fire-and-forget)             │   │   │
+│  │  └─────────────────────────────┘  └─────────────────────────────────────────┘   │   │
+│  └─────────────────────────────────────────────────────────────────────────────────┘   │
+│                                                                                         │
+│  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
+│  │                              REPOSITORIES                                        │   │
+│  │  ┌────────────────┐ ┌──────────────────────┐ ┌──────────────────────────────┐   │   │
+│  │  │ UserRepository │ │RefreshTokenRepository│ │PasswordResetTokenRepository  │   │   │
+│  │  │                │ │                      │ │                              │   │   │
+│  │  │ • findByEmail()│ │ • create()           │ │ • create()                   │   │   │
+│  │  │ • findById()   │ │ • findByToken()      │ │ • findByToken()              │   │   │
+│  │  │ • create()     │ │ • revokeByToken()    │ │ • markAsUsed()               │   │   │
+│  │  │ • update()     │ │ • revokeAllForUser() │ │                              │   │   │
+│  │  └────────────────┘ └──────────────────────┘ └──────────────────────────────┘   │   │
+│  │                                                                                  │   │
+│  │  ┌─────────────────────┐                                                        │   │
+│  │  │ AuditLogRepository  │  ← Stores all authentication events                    │   │
+│  │  └─────────────────────┘                                                        │   │
+│  └─────────────────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────┬───────────────────────────────────────────────┘
+                                          │ TypeORM
+                                          ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│                              POSTGRESQL DATABASE                                        │
+│                                                                                         │
+│  ┌──────────────┐  ┌──────────────────┐  ┌────────────────────────┐  ┌──────────────┐  │
+│  │    users     │  │  refresh_tokens  │  │ password_reset_tokens  │  │  audit_logs  │  │
+│  │              │  │                  │  │                        │  │              │  │
+│  │ id (PK)      │◄─┤ userId (FK)      │  │ userId (FK)            ├─►│ userId (FK)  │  │
+│  │ email        │  │ token (hashed)   │  │ token (hashed)         │  │ eventType    │  │
+│  │ password     │  │ expiresAt        │  │ expiresAt              │  │ email        │  │
+│  │ firstName    │  │ revoked          │  │ used                   │  │ ipAddress    │  │
+│  │ lastName     │  │ createdAt        │  │ createdAt              │  │ metadata     │  │
+│  │ lastLoginAt  │  │                  │  │                        │  │ createdAt    │  │
+│  │ createdAt    │  │ ON DELETE CASCADE│  │ ON DELETE CASCADE      │  │ ON DELETE    │  │
+│  │ updatedAt    │  │                  │  │                        │  │ SET NULL     │  │
+│  └──────────────┘  └──────────────────┘  └────────────────────────┘  └──────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Request Flow Example (Login)
+
+```
+1. Client POST /v1/users/login → Express Server
+2. Helmet/CORS/RateLimit middleware execute
+3. Inversify routes to UserController.login()
+4. Controller validates request with Zod schema
+5. Controller calls UserService.login()
+6. UserService calls UserRepository.findByEmail()
+7. UserService calls PasswordManagerService.verifyPassword()
+8. UserService calls RefreshTokenRepository.create()
+9. UserService emits 'user.login.success' event
+10. EventBus notifies AuditEventHandler
+11. AuditEventHandler logs to Pino + persists to audit_logs
+12. Response returned: { user, accessToken, refreshToken }
+```
+
 ### Design Principles
 
 1. **Clean Architecture** - Clear separation between controllers, services, and repositories
