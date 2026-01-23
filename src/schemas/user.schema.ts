@@ -21,3 +21,10 @@ export const loginUserSchema = z.object({
 });
 
 export type LoginUserDto = z.infer<typeof loginUserSchema>;
+
+export const updateProfileSchema = z.object({
+    firstName: z.string().min(1, 'First name cannot be empty').optional(),
+    lastName: z.string().min(1, 'Last name cannot be empty').optional(),
+});
+
+export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;

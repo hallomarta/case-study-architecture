@@ -7,6 +7,7 @@ import { getDataSource } from './typeormconfig';
 
 import { diContainer } from '../inversify.config';
 import { TYPES } from './lib/index';
+import { authMiddleware } from './middleware/auth.middleware';
 
 dotenv.config();
 
@@ -28,6 +29,10 @@ dotenv.config();
 
         // Mount routes under /partner-app/api
         const server = express();
+
+        // Apply auth middleware to protected routes
+        server.use('/partner-app/api/users/profile', authMiddleware);
+
         server.use('/partner-app/api', app);
 
         const PORT = process.env.PORT || 9000;

@@ -3,7 +3,11 @@ import jwt from 'jsonwebtoken';
 import { TYPES } from '../lib/types';
 import type { UserRepository } from '../repositories/user-repository';
 import type { PasswordManagerService } from './password-manager-service';
-import type { RegisterUserDto, LoginUserDto } from '../schemas/user.schema';
+import type {
+    RegisterUserDto,
+    LoginUserDto,
+    UpdateProfileDto,
+} from '../schemas/user.schema';
 import type { User } from '../entities/user';
 
 export interface AuthResponse {
@@ -14,6 +18,11 @@ export interface AuthResponse {
 export interface UserService {
     register(userData: RegisterUserDto): Promise<Omit<User, 'password'>>;
     authenticate(credentials: LoginUserDto): Promise<AuthResponse>;
+    getProfile(userId: string): Promise<Omit<User, 'password'>>;
+    updateProfile(
+        userId: string,
+        data: UpdateProfileDto
+    ): Promise<Omit<User, 'password'>>;
 }
 
 export class EmailAlreadyExistsError extends Error {
@@ -27,6 +36,13 @@ export class InvalidCredentialsError extends Error {
     constructor() {
         super('Invalid email or password');
         this.name = 'InvalidCredentialsError';
+    }
+}
+
+export class UserNotFoundError extends Error {
+    constructor() {
+        super('User not found');
+        this.name = 'UserNotFoundError';
     }
 }
 
@@ -100,5 +116,28 @@ export class UserServiceImpl implements UserService {
         // Return user without password and token
         const { password: _, ...userWithoutPassword } = user;
         return { user: userWithoutPassword, token };
+    }
+
+    async getProfile(userId: string): Promise<Omit<User, 'password'>> {
+        const user = await this.userRepository.findById(userId);
+        if (!user) {
+            throw new UserNotFoundError();
+        }
+
+        const { password: _, ...userWithoutPassword } = user;
+        return userWithoutPassword;
+    }
+
+    async updateProfile(
+        userId: string,
+        data: UpdateProfileDto
+    ): Promise<Omit<User, 'password'>> {
+        const user = await this.userRepository.update(userId, data);
+        if (!user) {
+            throw new UserNotFoundError();
+        }
+
+        const { password: _, ...userWithoutPassword } = user;
+        return userWithoutPassword;
     }
 }
