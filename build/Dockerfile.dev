@@ -6,4 +6,5 @@ COPY package.json yarn.lock ./
 RUN yarn install
 COPY . .
 EXPOSE 9000
-CMD ["yarn", "dev"]
+# Run migrations before starting dev server (dev only)
+CMD ["sh", "-c", "yarn migration:run && yarn dev"]
