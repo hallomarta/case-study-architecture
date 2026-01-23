@@ -1,25 +1,38 @@
-// import { scrypt, randomBytes } from 'crypto';
-// import { injectable } from 'inversify';
-// import { promisify } from 'util';
+import { scrypt, randomBytes, timingSafeEqual } from "crypto";
+import { promisify } from "util";
 
-// export interface PasswordManagerService {
-//     toHash(password: string): Promise<string>;
-//     compare(storedPassword: string, suppliedPassword: string): Promise<boolean>;
-// }
+const scryptAsync = promisify(scrypt);
 
-// const scryptAsync = promisify(scrypt);
+export class PasswordManagerService {
+  private readonly keyLength = 64;
 
-// /**
-//  * A utility class to hash user password before storing in DB
-//  * and compares user supplied passowrd with the stored hash
-//  */
-// @injectable()
-// export class PasswordManagerServiceImpl implements PasswordManagerService {
-//     async toHash(password: string) {
-//         // HANDLE HASHING HERE
-//     }
+  async toHash(password: string): Promise<string> {
+    const salt = randomBytes(16).toString("hex");
+    const buf = (await scryptAsync(password, salt, this.keyLength)) as Buffer;
 
-//     async compare(storedPassword: string, suppliedPassword: string) {
-//         // HANDLE COMPARISON HERE
-//     }
-// }
+    return `${buf.toString("hex")}$${salt}`;
+  }
+
+  async compare(
+    storedPassword: string,
+    suppliedPassword: string
+  ): Promise<boolean> {
+    try {
+      const [hashedPassword, salt] = storedPassword.split("$");
+
+      if (!salt) {
+        throw new Error("Salt not found in stored password");
+      }
+
+      const buf = (await scryptAsync(
+        suppliedPassword,
+        salt,
+        this.keyLength
+      )) as Buffer;
+      return timingSafeEqual(Buffer.from(hashedPassword, "hex"), buf);
+    } catch (error) {
+      console.error("Comparison error:", error);
+      return false;
+    }
+  }
+}

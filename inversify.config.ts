@@ -1,28 +1,42 @@
-import { Container } from 'inversify';
+import { getParametersFromSSM } from "./src/typeormconfig";
+import { User } from "./src/entities/user";
+import { UserController } from "./src/controllers";
+import { Container } from "inversify";
+import { UserRepository } from "./src/repositories";
+import { PasswordManagerService } from "./src/services";
+import { UserService } from "./src/services/user-service";
+import { DataSource } from "typeorm";
+import dotenv from "dotenv";
 
-import './src/lib/base-controller';
-// import './src/controllers';
+dotenv.config();
 
-// import {
-//     ExampleService,
-//     ExampleServiceImpl,
-//     UserService,
-//     UserServiceImpl,
-//     PasswordManagerService,
-//     PasswordManagerServiceImpl,
-// } from './src/services';
-// import { UserRepository, UserRepositoryImpl } from './src/repositories';
+export const initDependencies = async () => {
+  const container = new Container();
+  const ssmVars = await getParametersFromSSM(process.env.NODE_ENV);
 
-// import { TYPES } from './src/lib';
+  const dataSource = new DataSource({
+    type: "postgres",
+    host: ssmVars["k8s_rds_host"],
+    database: ssmVars["k8s_rds_db_name"],
+    username: ssmVars["k8s_rds_master_username"],
+    password: ssmVars["k8s_rds_master_password"],
+    port: Number(process.env.DATABASE_PORT),
+    entities: [User],
+    synchronize: false,
+    dropSchema: false,
+  });
 
-export const diContainer = new Container();
+  await dataSource.initialize();
 
-// // bind services
-// diContainer.bind<ExampleService>(TYPES.ExampleService).to(ExampleServiceImpl);
-// diContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
-// diContainer
-//     .bind<PasswordManagerService>(TYPES.PasswordManagerService)
-//     .to(PasswordManagerServiceImpl);
+  container.bind<DataSource>(DataSource).toConstantValue(dataSource);
 
-// // bind repositories
-// diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+  container
+    .bind<PasswordManagerService>("PasswordManagerService")
+    .to(PasswordManagerService);
+  container.bind<UserService>("UserService").to(UserService);
+
+  container.bind<UserRepository>("UserRepository").to(UserRepository);
+  container.bind<UserController>(UserController).toSelf();
+
+  return { container, dataSource };
+};
