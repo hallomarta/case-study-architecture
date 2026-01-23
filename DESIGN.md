@@ -8,13 +8,14 @@ This document outlines the architectural decisions, security measures, and imple
 src/
 ├── config/          # Application configuration (Swagger)
 ├── controllers/     # HTTP request handlers with OpenAPI docs
-├── entities/        # TypeORM entities (User, RefreshToken)
+├── entities/        # TypeORM entities (User, RefreshToken, AuditLog)
+├── events/          # Event handlers (audit logging)
 ├── lib/             # Shared utilities (errors, logger, types)
 ├── middleware/      # Express middleware (auth, error handling)
 ├── migrations/      # TypeORM database migrations
 ├── repositories/    # Data access layer
 ├── schemas/         # Zod validation schemas
-└── services/        # Business logic layer
+└── services/        # Business logic layer (includes EventBus)
 ```
 
 ### Design Principles
@@ -23,6 +24,7 @@ src/
 2. **Dependency Injection** - Inversify container for loose coupling and testability
 3. **Single Responsibility** - Each class/module has one clear purpose
 4. **Repository Pattern** - Data access abstracted behind interfaces
+5. **Event-Driven Architecture** - Decoupled audit logging via EventBus pub/sub
 
 ## Tooling & Configuration Updates
 
@@ -279,6 +281,7 @@ Both token tables have foreign key constraints with `ON DELETE CASCADE`, meaning
 | POST | `/v1/users/logout-all` | Yes | Logout from all devices |
 | GET | `/v1/users/profile` | Yes | Get user profile |
 | PUT | `/v1/users/profile` | Yes | Update user profile |
+| GET | `/v1/users/audit-logs` | Yes | Get user's audit history |
 | POST | `/v1/users/forgot-password` | No | Request password reset |
 | POST | `/v1/users/reset-password` | No | Reset password with token |
 | PUT | `/v1/users/change-password` | Yes | Change password |
@@ -390,14 +393,45 @@ Events are persisted to the `audit_logs` table:
 |-------|------|-------------|
 | `id` | UUID | Auto-generated unique identifier |
 | `eventType` | string | Event type (indexed) |
-| `userId` | UUID | User ID if known (indexed) |
+| `userId` | UUID | Foreign key to users (indexed, SET NULL on delete) |
 | `email` | string | Email address (indexed) |
 | `ipAddress` | string | Client IP address |
 | `userAgent` | string | Client user agent |
 | `metadata` | JSONB | Additional event data |
 | `createdAt` | timestamp | Event timestamp (indexed) |
 
-### Querying Audit Logs
+The `userId` column has a foreign key constraint to `users(id)` with `ON DELETE SET NULL`, preserving audit history even when users are deleted.
+
+### User Audit Logs Endpoint
+
+Users can view their own audit history via `GET /v1/users/audit-logs`:
+
+```bash
+curl -H "Authorization: Bearer <token>" \
+  http://localhost:9000/v1/users/audit-logs?limit=10
+```
+
+**Query Parameters:**
+- `limit` (optional): Number of records to return (1-100, default 50)
+
+**Response:**
+```json
+[
+  {
+    "id": "uuid",
+    "eventType": "user.login.success",
+    "ipAddress": "192.168.1.1",
+    "userAgent": "Mozilla/5.0...",
+    "createdAt": "2026-01-23T12:00:00.000Z"
+  }
+]
+```
+
+Note: The endpoint only returns safe fields (no email or metadata) since users already know their own email.
+
+### Querying Audit Logs (Database)
+
+For administrative purposes, audit logs can be queried directly from the database:
 
 ```bash
 # View recent audit events
@@ -407,6 +441,10 @@ docker exec marta-case-study-db-1 psql -U postgres -d case_study_db \
 # View failed login attempts
 docker exec marta-case-study-db-1 psql -U postgres -d case_study_db \
   -c "SELECT * FROM audit_logs WHERE \"eventType\" = 'user.login.failed' ORDER BY \"createdAt\" DESC;"
+
+# View audit logs for a specific user
+docker exec marta-case-study-db-1 psql -U postgres -d case_study_db \
+  -c "SELECT \"eventType\", \"ipAddress\", \"createdAt\" FROM audit_logs WHERE email = 'user@example.com' ORDER BY \"createdAt\" DESC;"
 ```
 
 ## Future Improvements
