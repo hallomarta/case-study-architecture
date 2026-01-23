@@ -1,0 +1,411 @@
+import 'reflect-metadata';
+import express, { type Express } from 'express';
+import { Container } from 'inversify';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import type { User } from '../../entities/user';
+import { TYPES } from '../../lib/types';
+import { authMiddleware } from '../../middleware/auth.middleware';
+import type { UserRepository } from '../../repositories/user-repository';
+import type { PasswordManagerService } from '../../services/password-manager-service';
+import { PasswordManagerServiceImpl } from '../../services/password-manager-service';
+import { UserServiceImpl } from '../../services/user-service';
+
+describe('User Controller Integration Tests', () => {
+    let app: Express;
+    let mockUserRepository: jest.Mocked<UserRepository>;
+    let passwordManager: PasswordManagerService;
+    let container: Container;
+
+    const jwtSecret = process.env.JWT_SECRET || 'test-jwt-secret';
+
+    const createMockUser = (overrides: Partial<User> = {}): User => ({
+        id: 'test-uuid-123',
+        email: 'test@example.com',
+        password: 'hashedpassword.salt',
+        firstName: 'John',
+        lastName: 'Doe',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        ...overrides,
+    });
+
+    beforeEach(async () => {
+        // Create mock repository
+        mockUserRepository = {
+            findByEmail: jest.fn(),
+            findById: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+        };
+
+        // Use real password manager for integration tests
+        passwordManager = new PasswordManagerServiceImpl();
+
+        // Set up DI container
+        container = new Container();
+        container
+            .bind<UserRepository>(TYPES.UserRepository)
+            .toConstantValue(mockUserRepository);
+        container
+            .bind<PasswordManagerService>(TYPES.PasswordManagerService)
+            .toConstantValue(passwordManager);
+        container.bind(TYPES.UserService).to(UserServiceImpl);
+
+        // Create Express app with routes
+        app = express();
+        app.use(express.json());
+
+        const userService = container.get<UserServiceImpl>(TYPES.UserService);
+
+        // Register endpoint
+        app.post('/users/register', async (req, res) => {
+            try {
+                const { email, password, firstName, lastName } = req.body;
+
+                // Basic validation
+                if (!email || !password || !firstName || !lastName) {
+                    return res.status(400).json({
+                        errors: [{ message: 'All fields are required' }],
+                    });
+                }
+
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!emailRegex.test(email)) {
+                    return res.status(400).json({
+                        errors: [
+                            { field: 'email', message: 'Invalid email format' },
+                        ],
+                    });
+                }
+
+                const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+                if (!passwordRegex.test(password)) {
+                    return res.status(400).json({
+                        errors: [
+                            {
+                                field: 'password',
+                                message:
+                                    'Password must be at least 8 characters with uppercase, lowercase, and number',
+                            },
+                        ],
+                    });
+                }
+
+                const user = await userService.register({
+                    email,
+                    password,
+                    firstName,
+                    lastName,
+                });
+                return res.status(201).json(user);
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'EmailAlreadyExistsError'
+                ) {
+                    return res.status(409).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        // Login endpoint
+        app.post('/users/login', async (req, res) => {
+            try {
+                const { email, password } = req.body;
+
+                if (!email || !password) {
+                    return res.status(400).json({
+                        errors: [
+                            { message: 'Email and password are required' },
+                        ],
+                    });
+                }
+
+                const result = await userService.authenticate({
+                    email,
+                    password,
+                });
+                return res.status(200).json(result);
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'InvalidCredentialsError'
+                ) {
+                    return res.status(401).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        // Profile endpoints with auth middleware
+        app.get('/users/profile', authMiddleware, async (req, res) => {
+            try {
+                const userId = (req as { user?: { userId: string } }).user
+                    ?.userId;
+                if (!userId) {
+                    return res.status(401).json({ error: 'Unauthorized' });
+                }
+                const user = await userService.getProfile(userId);
+                return res.status(200).json(user);
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'UserNotFoundError'
+                ) {
+                    return res.status(404).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        app.put('/users/profile', authMiddleware, async (req, res) => {
+            try {
+                const userId = (req as { user?: { userId: string } }).user
+                    ?.userId;
+                if (!userId) {
+                    return res.status(401).json({ error: 'Unauthorized' });
+                }
+
+                const { firstName, lastName } = req.body;
+                if (!firstName && !lastName) {
+                    return res.status(400).json({
+                        errors: [
+                            {
+                                message:
+                                    'At least one field must be provided for update',
+                            },
+                        ],
+                    });
+                }
+
+                const user = await userService.updateProfile(userId, {
+                    firstName,
+                    lastName,
+                });
+                return res.status(200).json(user);
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'UserNotFoundError'
+                ) {
+                    return res.status(404).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+    });
+
+    describe('POST /users/register', () => {
+        it('should register a new user successfully', async () => {
+            const userData = {
+                email: 'test@example.com',
+                password: 'Password123',
+                firstName: 'John',
+                lastName: 'Doe',
+            };
+
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+            mockUserRepository.create.mockImplementation(async (data) =>
+                createMockUser({
+                    email: data.email,
+                    firstName: data.firstName,
+                    lastName: data.lastName,
+                    password: data.password,
+                })
+            );
+
+            const response = await request(app)
+                .post('/users/register')
+                .send(userData);
+
+            expect(response.status).toBe(201);
+            expect(response.body.email).toBe(userData.email);
+            expect(response.body).not.toHaveProperty('password');
+        });
+
+        it('should return 400 for invalid email format', async () => {
+            const userData = {
+                email: 'invalid-email',
+                password: 'Password123',
+                firstName: 'John',
+                lastName: 'Doe',
+            };
+
+            const response = await request(app)
+                .post('/users/register')
+                .send(userData);
+
+            expect(response.status).toBe(400);
+            expect(response.body.errors).toBeDefined();
+        });
+
+        it('should return 400 for weak password', async () => {
+            const userData = {
+                email: 'test@example.com',
+                password: 'weak',
+                firstName: 'John',
+                lastName: 'Doe',
+            };
+
+            const response = await request(app)
+                .post('/users/register')
+                .send(userData);
+
+            expect(response.status).toBe(400);
+            expect(response.body.errors).toBeDefined();
+        });
+
+        it('should return 409 for duplicate email', async () => {
+            const userData = {
+                email: 'test@example.com',
+                password: 'Password123',
+                firstName: 'John',
+                lastName: 'Doe',
+            };
+
+            mockUserRepository.findByEmail.mockResolvedValue(createMockUser());
+
+            const response = await request(app)
+                .post('/users/register')
+                .send(userData);
+
+            expect(response.status).toBe(409);
+            expect(response.body.error).toBe('Email already exists');
+        });
+    });
+
+    describe('POST /users/login', () => {
+        it('should login successfully and return token', async () => {
+            const credentials = {
+                email: 'test@example.com',
+                password: 'Password123',
+            };
+
+            const hashedPassword = await passwordManager.toHash(
+                credentials.password
+            );
+            mockUserRepository.findByEmail.mockResolvedValue(
+                createMockUser({ password: hashedPassword })
+            );
+
+            const response = await request(app)
+                .post('/users/login')
+                .send(credentials);
+
+            expect(response.status).toBe(200);
+            expect(response.body.token).toBeDefined();
+            expect(response.body.user).toBeDefined();
+            expect(response.body.user).not.toHaveProperty('password');
+        });
+
+        it('should return 400 for missing credentials', async () => {
+            const response = await request(app)
+                .post('/users/login')
+                .send({ email: 'test@example.com' });
+
+            expect(response.status).toBe(400);
+        });
+
+        it('should return 401 for invalid credentials', async () => {
+            const credentials = {
+                email: 'test@example.com',
+                password: 'WrongPassword123',
+            };
+
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+
+            const response = await request(app)
+                .post('/users/login')
+                .send(credentials);
+
+            expect(response.status).toBe(401);
+        });
+    });
+
+    describe('GET /users/profile', () => {
+        it('should return user profile with valid token', async () => {
+            const mockUser = createMockUser();
+            const token = jwt.sign(
+                { userId: mockUser.id, email: mockUser.email },
+                jwtSecret,
+                { expiresIn: '1h' }
+            );
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+
+            const response = await request(app)
+                .get('/users/profile')
+                .set('Authorization', `Bearer ${token}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body.email).toBe(mockUser.email);
+            expect(response.body).not.toHaveProperty('password');
+        });
+
+        it('should return 401 without token', async () => {
+            const response = await request(app).get('/users/profile');
+
+            expect(response.status).toBe(401);
+        });
+
+        it('should return 401 with invalid token', async () => {
+            const response = await request(app)
+                .get('/users/profile')
+                .set('Authorization', 'Bearer invalidtoken');
+
+            expect(response.status).toBe(401);
+        });
+    });
+
+    describe('PUT /users/profile', () => {
+        it('should update user profile successfully', async () => {
+            const mockUser = createMockUser();
+            const token = jwt.sign(
+                { userId: mockUser.id, email: mockUser.email },
+                jwtSecret,
+                { expiresIn: '1h' }
+            );
+
+            const updateData = { firstName: 'Jane', lastName: 'Smith' };
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                ...updateData,
+            });
+
+            const response = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send(updateData);
+
+            expect(response.status).toBe(200);
+            expect(response.body.firstName).toBe(updateData.firstName);
+            expect(response.body.lastName).toBe(updateData.lastName);
+        });
+
+        it('should return 400 when no update data provided', async () => {
+            const mockUser = createMockUser();
+            const token = jwt.sign(
+                { userId: mockUser.id, email: mockUser.email },
+                jwtSecret,
+                { expiresIn: '1h' }
+            );
+
+            const response = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({});
+
+            expect(response.status).toBe(400);
+        });
+
+        it('should return 401 without token', async () => {
+            const response = await request(app)
+                .put('/users/profile')
+                .send({ firstName: 'Jane' });
+
+            expect(response.status).toBe(401);
+        });
+    });
+});
