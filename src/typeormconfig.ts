@@ -4,6 +4,7 @@ import { PasswordResetToken } from './entities/password-reset-token';
 import { RefreshToken } from './entities/refresh-token';
 import { User } from './entities/user';
 import { PinoTypeOrmLogger } from './lib/typeorm-logger';
+import * as migrations from './migrations';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -15,6 +16,7 @@ const dataSourceOptions = {
     password: process.env.DATABASE_PASSWORD || 'your_password',
     database: process.env.DATABASE_NAME || 'case_study_db',
     entities: [User, RefreshToken, PasswordResetToken, AuditLog],
+    migrations: Object.values(migrations),
     migrationsTableName: 'migrations',
     synchronize: false, // Use migrations instead
     logging: !isProduction, // Enable logging in non-production
