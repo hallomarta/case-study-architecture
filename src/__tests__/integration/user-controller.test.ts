@@ -253,6 +253,100 @@ describe('User Controller Integration Tests', () => {
                 return res.status(500).json({ error: 'Internal server error' });
             }
         });
+
+        // Forgot password endpoint
+        app.post('/users/forgot-password', async (req, res) => {
+            try {
+                const { email } = req.body;
+
+                if (!email) {
+                    return res.status(400).json({
+                        errors: [{ message: 'Email is required' }],
+                    });
+                }
+
+                await userService.requestPasswordReset(email);
+                return res.status(200).json({
+                    message:
+                        'If the email exists, a password reset link will be sent',
+                });
+            } catch {
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        // Reset password endpoint
+        app.post('/users/reset-password', async (req, res) => {
+            try {
+                const { token, password } = req.body;
+
+                if (!token || !password) {
+                    return res.status(400).json({
+                        errors: [
+                            { message: 'Token and password are required' },
+                        ],
+                    });
+                }
+
+                await userService.resetPassword({ token, password });
+                return res.status(200).json({
+                    message: 'Password has been reset successfully',
+                });
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'InvalidResetTokenError'
+                ) {
+                    return res.status(400).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
+
+        // Change password endpoint (authenticated)
+        app.put('/users/change-password', authMiddleware, async (req, res) => {
+            try {
+                const userId = (req as { user?: { userId: string } }).user
+                    ?.userId;
+                if (!userId) {
+                    return res.status(401).json({ error: 'Unauthorized' });
+                }
+
+                const { currentPassword, newPassword } = req.body;
+                if (!currentPassword || !newPassword) {
+                    return res.status(400).json({
+                        errors: [
+                            {
+                                message:
+                                    'Current password and new password are required',
+                            },
+                        ],
+                    });
+                }
+
+                await userService.changePassword(userId, {
+                    currentPassword,
+                    newPassword,
+                });
+                return res.status(200).json({
+                    message: 'Password changed successfully',
+                });
+            } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.name === 'InvalidCredentialsError'
+                ) {
+                    return res.status(401).json({ error: error.message });
+                }
+                if (
+                    error instanceof Error &&
+                    error.name === 'UserNotFoundError'
+                ) {
+                    return res.status(404).json({ error: error.message });
+                }
+                return res.status(500).json({ error: 'Internal server error' });
+            }
+        });
     });
 
     describe('POST /users/register', () => {
@@ -532,6 +626,151 @@ describe('User Controller Integration Tests', () => {
                 .send({ firstName: 'Jane' });
 
             expect(response.status).toBe(401);
+        });
+    });
+
+    describe('POST /users/forgot-password', () => {
+        it('should return success for existing email', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(createMockUser());
+
+            const response = await request(app)
+                .post('/users/forgot-password')
+                .send({ email: 'test@example.com' });
+
+            expect(response.status).toBe(200);
+            expect(response.body.message).toContain('If the email exists');
+        });
+
+        it('should return success for non-existent email (prevent enumeration)', async () => {
+            mockUserRepository.findByEmail.mockResolvedValue(null);
+
+            const response = await request(app)
+                .post('/users/forgot-password')
+                .send({ email: 'nonexistent@example.com' });
+
+            expect(response.status).toBe(200);
+            expect(response.body.message).toContain('If the email exists');
+        });
+
+        it('should return 400 when email not provided', async () => {
+            const response = await request(app)
+                .post('/users/forgot-password')
+                .send({});
+
+            expect(response.status).toBe(400);
+        });
+    });
+
+    describe('POST /users/reset-password', () => {
+        it('should return 400 for invalid token', async () => {
+            const response = await request(app)
+                .post('/users/reset-password')
+                .send({ token: 'invalid-token', password: 'NewPassword123' });
+
+            expect(response.status).toBe(400);
+            expect(response.body.error).toBe('Invalid or expired reset token');
+        });
+
+        it('should succeed with valid test token', async () => {
+            const response = await request(app)
+                .post('/users/reset-password')
+                .send({
+                    token: 'valid-test-token',
+                    password: 'NewPassword123',
+                });
+
+            expect(response.status).toBe(200);
+            expect(response.body.message).toBe(
+                'Password has been reset successfully'
+            );
+        });
+
+        it('should return 400 when token or password missing', async () => {
+            const response = await request(app)
+                .post('/users/reset-password')
+                .send({ token: 'some-token' });
+
+            expect(response.status).toBe(400);
+        });
+    });
+
+    describe('PUT /users/change-password', () => {
+        it('should change password successfully', async () => {
+            const mockUser = createMockUser();
+            const hashedPassword =
+                await passwordManager.toHash('OldPassword123');
+            mockUser.password = hashedPassword;
+
+            const token = jwt.sign(
+                { userId: mockUser.id, email: mockUser.email },
+                jwtSecret,
+                { expiresIn: '1h' }
+            );
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue(mockUser);
+
+            const response = await request(app)
+                .put('/users/change-password')
+                .set('Authorization', `Bearer ${token}`)
+                .send({
+                    currentPassword: 'OldPassword123',
+                    newPassword: 'NewPassword123',
+                });
+
+            expect(response.status).toBe(200);
+            expect(response.body.message).toBe('Password changed successfully');
+            expect(
+                mockRefreshTokenRepository.revokeAllForUser
+            ).toHaveBeenCalledWith(mockUser.id);
+        });
+
+        it('should return 401 for wrong current password', async () => {
+            const mockUser = createMockUser();
+            const token = jwt.sign(
+                { userId: mockUser.id, email: mockUser.email },
+                jwtSecret,
+                { expiresIn: '1h' }
+            );
+
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+
+            const response = await request(app)
+                .put('/users/change-password')
+                .set('Authorization', `Bearer ${token}`)
+                .send({
+                    currentPassword: 'WrongPassword123',
+                    newPassword: 'NewPassword123',
+                });
+
+            expect(response.status).toBe(401);
+        });
+
+        it('should return 401 without token', async () => {
+            const response = await request(app)
+                .put('/users/change-password')
+                .send({
+                    currentPassword: 'OldPassword123',
+                    newPassword: 'NewPassword123',
+                });
+
+            expect(response.status).toBe(401);
+        });
+
+        it('should return 400 when passwords not provided', async () => {
+            const mockUser = createMockUser();
+            const token = jwt.sign(
+                { userId: mockUser.id, email: mockUser.email },
+                jwtSecret,
+                { expiresIn: '1h' }
+            );
+
+            const response = await request(app)
+                .put('/users/change-password')
+                .set('Authorization', `Bearer ${token}`)
+                .send({});
+
+            expect(response.status).toBe(400);
         });
     });
 });

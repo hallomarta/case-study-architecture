@@ -63,6 +63,13 @@ export class InvalidRefreshTokenError extends UnauthorizedError {
     }
 }
 
+export class InvalidResetTokenError extends BadRequestError {
+    constructor() {
+        super('Invalid or expired reset token');
+        this.name = 'InvalidResetTokenError';
+    }
+}
+
 export class UserNotFoundError extends NotFoundError {
     constructor() {
         super('User not found');

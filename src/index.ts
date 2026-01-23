@@ -49,10 +49,13 @@ dotenv.config();
 
         server.use('/partner-app/api/users/login', authLimiter);
         server.use('/partner-app/api/users/register', authLimiter);
+        server.use('/partner-app/api/users/forgot-password', authLimiter);
+        server.use('/partner-app/api/users/reset-password', authLimiter);
 
         // Apply auth middleware to protected routes
         server.use('/partner-app/api/users/profile', authMiddleware);
         server.use('/partner-app/api/users/logout-all', authMiddleware);
+        server.use('/partner-app/api/users/change-password', authMiddleware);
 
         server.use('/partner-app/api', app);
 

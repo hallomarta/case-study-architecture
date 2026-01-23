@@ -13,9 +13,12 @@ import { UnauthorizedError, ValidationError } from '../lib/errors';
 import { TYPES } from '../lib/types';
 import type { AuthenticatedRequest } from '../middleware/auth.middleware';
 import {
+    changePasswordSchema,
+    forgotPasswordSchema,
     loginUserSchema,
     refreshTokenSchema,
     registerUserSchema,
+    resetPasswordSchema,
     updateProfileSchema,
 } from '../schemas/user.schema';
 import type { UserService } from '../services/user-service';
@@ -136,5 +139,63 @@ export class UserController {
 
         const user = await this.userService.updateProfile(userId, result.data);
         return res.status(200).json(user);
+    }
+
+    @Post('/forgot-password')
+    async forgotPassword(
+        @Body() body: unknown,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const result = forgotPasswordSchema.safeParse(body);
+        if (!result.success) {
+            throw new ValidationError(result.error);
+        }
+
+        await this.userService.requestPasswordReset(result.data.email);
+
+        // Always return success to prevent email enumeration
+        return res.status(200).json({
+            message: 'If the email exists, a password reset link will be sent',
+        });
+    }
+
+    @Post('/reset-password')
+    async resetPassword(
+        @Body() body: unknown,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const result = resetPasswordSchema.safeParse(body);
+        if (!result.success) {
+            throw new ValidationError(result.error);
+        }
+
+        await this.userService.resetPassword(result.data);
+        return res.status(200).json({
+            message: 'Password has been reset successfully',
+        });
+    }
+
+    @Put('/change-password')
+    async changePassword(
+        @Req() req: Request,
+        @Body() body: unknown,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const authenticatedReq = req as AuthenticatedRequest;
+        const userId = authenticatedReq.user?.userId;
+
+        if (!userId) {
+            throw new UnauthorizedError();
+        }
+
+        const result = changePasswordSchema.safeParse(body);
+        if (!result.success) {
+            throw new ValidationError(result.error);
+        }
+
+        await this.userService.changePassword(userId, result.data);
+        return res.status(200).json({
+            message: 'Password changed successfully',
+        });
     }
 }

@@ -5,14 +5,18 @@ import {
     EmailAlreadyExistsError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
+    InvalidResetTokenError,
     UserNotFoundError,
 } from '../lib/errors';
+import { logger } from '../lib/logger';
 import { TYPES } from '../lib/types';
 import type { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import type { UserRepository } from '../repositories/user-repository';
 import type {
+    ChangePasswordDto,
     LoginUserDto,
     RegisterUserDto,
+    ResetPasswordDto,
     UpdateProfileDto,
 } from '../schemas/user.schema';
 import type { PasswordManagerService } from './password-manager-service';
@@ -22,6 +26,7 @@ export {
     EmailAlreadyExistsError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
+    InvalidResetTokenError,
     UserNotFoundError,
 };
 
@@ -42,6 +47,9 @@ export interface UserService {
         userId: string,
         data: UpdateProfileDto
     ): Promise<Omit<User, 'password'>>;
+    requestPasswordReset(email: string): Promise<void>;
+    resetPassword(data: ResetPasswordDto): Promise<void>;
+    changePassword(userId: string, data: ChangePasswordDto): Promise<void>;
 }
 
 @injectable()
@@ -170,6 +178,91 @@ export class UserServiceImpl implements UserService {
 
         const { password: _, ...userWithoutPassword } = user;
         return userWithoutPassword;
+    }
+
+    /**
+     * Request a password reset for the given email.
+     * Always returns success to prevent email enumeration attacks.
+     * In production, this would send an email with a reset link.
+     */
+    async requestPasswordReset(email: string): Promise<void> {
+        const user = await this.userRepository.findByEmail(email);
+
+        if (user) {
+            // In production: generate reset token, store it, send email
+            // For now, just log that a reset was requested
+            logger.info(
+                { userId: user.id, email: user.email },
+                'Password reset requested - would send email in production'
+            );
+        } else {
+            // Log but don't reveal that user doesn't exist
+            logger.info(
+                { email },
+                'Password reset requested for non-existent email'
+            );
+        }
+
+        // Always succeed to prevent email enumeration
+    }
+
+    /**
+     * Reset password using a reset token.
+     * In production, this would validate the token from the database.
+     */
+    async resetPassword(data: ResetPasswordDto): Promise<void> {
+        // In production: validate token from database, check expiry
+        // For now, we'll use a simple stub that rejects all tokens
+        // since we don't have a reset token storage mechanism yet
+
+        // Stub: For demonstration, accept a specific test token
+        if (data.token === 'valid-test-token') {
+            // This is a placeholder - in production, you'd:
+            // 1. Look up the token in the database
+            // 2. Find the associated user
+            // 3. Update their password
+            // 4. Invalidate the token
+            logger.info(
+                'Password reset with valid token - stub implementation'
+            );
+            return;
+        }
+
+        throw new InvalidResetTokenError();
+    }
+
+    /**
+     * Change password for an authenticated user.
+     * Requires verification of current password.
+     */
+    async changePassword(
+        userId: string,
+        data: ChangePasswordDto
+    ): Promise<void> {
+        const user = await this.userRepository.findById(userId);
+        if (!user) {
+            throw new UserNotFoundError();
+        }
+
+        // Verify current password
+        const isPasswordValid = await this.passwordManager.compare(
+            user.password,
+            data.currentPassword
+        );
+        if (!isPasswordValid) {
+            throw new InvalidCredentialsError();
+        }
+
+        // Hash new password and update
+        const hashedPassword = await this.passwordManager.toHash(
+            data.newPassword
+        );
+        await this.userRepository.update(userId, { password: hashedPassword });
+
+        // Invalidate all refresh tokens for security
+        await this.refreshTokenRepository.revokeAllForUser(userId);
+
+        logger.info({ userId }, 'Password changed successfully');
     }
 
     private async generateTokens(

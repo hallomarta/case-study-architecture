@@ -8,7 +8,10 @@ export interface UserRepository {
     findByEmail(email: string): Promise<User | null>;
     findById(id: string): Promise<User | null>;
     create(userData: RegisterUserDto & { password: string }): Promise<User>;
-    update(id: string, data: UpdateProfileDto): Promise<User | null>;
+    update(
+        id: string,
+        data: UpdateProfileDto & { password?: string }
+    ): Promise<User | null>;
 }
 
 @injectable()
@@ -34,7 +37,10 @@ export class UserRepositoryImpl implements UserRepository {
         return this.repository.save(user);
     }
 
-    async update(id: string, data: UpdateProfileDto): Promise<User | null> {
+    async update(
+        id: string,
+        data: UpdateProfileDto & { password?: string }
+    ): Promise<User | null> {
         const user = await this.repository.findOne({ where: { id } });
         if (!user) {
             return null;
@@ -46,6 +52,9 @@ export class UserRepositoryImpl implements UserRepository {
         }
         if (data.lastName !== undefined) {
             user.lastName = data.lastName;
+        }
+        if (data.password !== undefined) {
+            user.password = data.password;
         }
 
         return this.repository.save(user);

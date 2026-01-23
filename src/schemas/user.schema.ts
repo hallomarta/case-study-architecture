@@ -36,3 +36,33 @@ export const refreshTokenSchema = z.object({
 });
 
 export type RefreshTokenDto = z.infer<typeof refreshTokenSchema>;
+
+export const forgotPasswordSchema = z.object({
+    email: z.string().email('Invalid email format'),
+});
+
+export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+    token: z.string().min(1, 'Reset token is required'),
+    password: z
+        .string()
+        .regex(
+            passwordRegex,
+            'Password must be at least 8 characters with uppercase, lowercase, and number'
+        ),
+});
+
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
+
+export const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z
+        .string()
+        .regex(
+            passwordRegex,
+            'Password must be at least 8 characters with uppercase, lowercase, and number'
+        ),
+});
+
+export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
