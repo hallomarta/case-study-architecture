@@ -34,12 +34,13 @@ export function authMiddleware(
 
         next();
     } catch (error) {
-        if (error instanceof jwt.JsonWebTokenError) {
-            res.status(401).json({ error: 'Invalid token' });
-            return;
-        }
+        // Check TokenExpiredError first (it extends JsonWebTokenError)
         if (error instanceof jwt.TokenExpiredError) {
             res.status(401).json({ error: 'Token expired' });
+            return;
+        }
+        if (error instanceof jwt.JsonWebTokenError) {
+            res.status(401).json({ error: 'Invalid token' });
             return;
         }
         res.status(500).json({ error: 'Internal server error' });

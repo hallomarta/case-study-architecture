@@ -1,6 +1,11 @@
 import { inject, injectable } from 'inversify';
 import jwt from 'jsonwebtoken';
 import type { User } from '../entities/user';
+import {
+    EmailAlreadyExistsError,
+    InvalidCredentialsError,
+    UserNotFoundError,
+} from '../lib/errors';
 import { TYPES } from '../lib/types';
 import type { UserRepository } from '../repositories/user-repository';
 import type {
@@ -9,6 +14,9 @@ import type {
     UpdateProfileDto,
 } from '../schemas/user.schema';
 import type { PasswordManagerService } from './password-manager-service';
+
+// Re-export errors for backward compatibility
+export { EmailAlreadyExistsError, InvalidCredentialsError, UserNotFoundError };
 
 export interface AuthResponse {
     user: Omit<User, 'password'>;
@@ -23,27 +31,6 @@ export interface UserService {
         userId: string,
         data: UpdateProfileDto
     ): Promise<Omit<User, 'password'>>;
-}
-
-export class EmailAlreadyExistsError extends Error {
-    constructor() {
-        super('Email already exists');
-        this.name = 'EmailAlreadyExistsError';
-    }
-}
-
-export class InvalidCredentialsError extends Error {
-    constructor() {
-        super('Invalid email or password');
-        this.name = 'InvalidCredentialsError';
-    }
-}
-
-export class UserNotFoundError extends Error {
-    constructor() {
-        super('User not found');
-        this.name = 'UserNotFoundError';
-    }
 }
 
 @injectable()
