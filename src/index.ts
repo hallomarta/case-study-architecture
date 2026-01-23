@@ -24,7 +24,7 @@ dotenv.config();
 
         // Create app server using the new Inversify HTTP adapter
         const adapter = new InversifyExpressHttpAdapter(diContainer, {
-            logger: true,
+            logger: false, // Disable Inversify's Winston logger, use Pino instead
             useJson: true,
         });
 
