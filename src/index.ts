@@ -64,11 +64,15 @@ dotenv.config();
       res.send(swaggerSpec);
     });
 
-    // Rate limiting for auth endpoints
+    // Rate limiting for auth endpoints (configurable via env)
+    const rateLimitWindowMs = Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000; // default: 15 minutes
+    const rateLimitMax = Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 5; // default: 5 attempts
+
     const authLimiter = rateLimit({
-      windowMs: 15 * 60 * 1000, // 15 minutes
-      max: 5, // 5 attempts
+      windowMs: rateLimitWindowMs,
+      max: rateLimitMax,
       message: { error: "Too many attempts, try again later" },
+      skip: () => rateLimitMax === 0, // disable if max is 0
     });
 
     server.use("/v1/users/login", authLimiter);
