@@ -10,11 +10,10 @@ const dataSourceOptions = {
     password: process.env.DATABASE_PASSWORD || 'your_password',
     database: process.env.DATABASE_NAME || 'case_study_db',
     entities: [User, RefreshToken],
-    migrations: ['dist/src/migrations/*.js'],
     migrationsTableName: 'migrations',
     synchronize: false, // Use migrations instead
     logging: process.env.NODE_ENV !== 'production',
-    migrationsRun: true, // Auto-run pending migrations on startup
+    migrationsRun: false, // Migrations are run separately (see Dockerfile.dev)
 };
 
 let dataSource: DataSource | null = null;

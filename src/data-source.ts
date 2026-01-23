@@ -18,7 +18,7 @@ export const AppDataSource = new DataSource({
     password: process.env.DATABASE_PASSWORD || 'your_password',
     database: process.env.DATABASE_NAME || 'case_study_db',
     entities: [User, RefreshToken],
-    migrations: ['src/migrations/*.ts'],
+    migrations: ['src/migrations/*-*.ts'],
     migrationsTableName: 'migrations',
     synchronize: false, // Never use synchronize with migrations
     logging: true,

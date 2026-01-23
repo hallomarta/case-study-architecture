@@ -9,9 +9,7 @@
     "lint": "biome check src/",
     "lint:fix": "biome check --write src/",
     "format": "biome format --write src/",
-    "dev:build": "tsc -w",
-    "dev:start": "nodemon ./dist/src/index.js",
-    "dev": "concurrently npm:dev:*",
+    "dev": "tsx watch src/index.ts",
     "build": "rimraf ./dist && tsc",
     "typecheck": "tsc --noEmit",
     "start": "node ./dist/src/index.js",
@@ -72,6 +70,7 @@
     "swagger-ui-express": "^5.0.1",
     "typeorm": "^0.3.28",
     "typescript": "^5.9.3",
+    "winston": "^3.19.0",
     "zod": "^4.3.6"
   },
   "lint-staged": {

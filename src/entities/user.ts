@@ -11,16 +11,16 @@ export class User {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ unique: true })
+    @Column('varchar', { unique: true })
     email: string;
 
-    @Column()
+    @Column('varchar')
     password: string;
 
-    @Column()
+    @Column('varchar')
     firstName: string;
 
-    @Column()
+    @Column('varchar')
     lastName: string;
 
     @CreateDateColumn()

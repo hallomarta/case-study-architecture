@@ -12,7 +12,7 @@ export class RefreshToken {
     id: string;
 
     @Index()
-    @Column()
+    @Column('varchar')
     token: string; // hashed token
 
     @Index()
@@ -22,7 +22,7 @@ export class RefreshToken {
     @Column('timestamp')
     expiresAt: Date;
 
-    @Column({ default: false })
+    @Column('boolean', { default: false })
     revoked: boolean;
 
     @CreateDateColumn()
