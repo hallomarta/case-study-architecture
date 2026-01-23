@@ -6,7 +6,9 @@
   "repository": "git@github.com:hallomarta/case-study-architecture.git",
   "license": "MIT",
   "scripts": {
-    "lint": "eslint . --ext .ts",
+    "lint": "biome check src/",
+    "lint:fix": "biome check --write src/",
+    "format": "biome format --write src/",
     "dev:build": "tsc -w",
     "dev:start": "nodemon ./dist/src/index.js",
     "dev": "concurrently npm:dev:*",
@@ -29,24 +31,19 @@
     "docker:migration:show": "docker compose -f build/docker-compose.yml exec app yarn migration:show"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.3.12",
     "@types/body-parser": "^1.19.6",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/supertest": "^6.0.3",
-    "@typescript-eslint/eslint-plugin": "^8.53.1",
-    "@typescript-eslint/parser": "^8.53.1",
     "concurrently": "^9.2.1",
-    "eslint": "^9.39.2",
-    "eslint-plugin-jest": "^29.12.1",
     "husky": "^9.1.7",
     "jest": "^30.2.0",
     "lint-staged": "^16.2.7",
     "nodemon": "^3.1.11",
-    "prettier": "^3.8.1",
     "supertest": "^7.2.2",
     "ts-jest": "^29.4.6",
-    "tsx": "^4.21.0",
-    "typescript-eslint": "^8.53.1"
+    "tsx": "^4.21.0"
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "^3.974.0",
@@ -68,8 +65,7 @@
   },
   "lint-staged": {
     "src/**/*.ts": [
-      "eslint",
-      "prettier --write"
+      "biome check --write"
     ]
   },
   "husky": {
