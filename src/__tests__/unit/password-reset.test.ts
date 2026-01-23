@@ -1,6 +1,8 @@
 import type { User } from '../../entities/user';
+import type { PasswordResetTokenRepository } from '../../repositories/password-reset-token-repository';
 import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
+import type { EmailService } from '../../services/email-service';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import {
     InvalidCredentialsError,
@@ -14,6 +16,8 @@ describe('Password Reset Functionality', () => {
     let mockUserRepository: jest.Mocked<UserRepository>;
     let mockPasswordManager: jest.Mocked<PasswordManagerService>;
     let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
+    let mockPasswordResetTokenRepository: jest.Mocked<PasswordResetTokenRepository>;
+    let mockEmailService: jest.Mocked<EmailService>;
 
     const mockUser: User = {
         id: 'test-uuid-123',
@@ -45,10 +49,23 @@ describe('Password Reset Functionality', () => {
             revokeAllForUser: jest.fn(),
         };
 
+        mockPasswordResetTokenRepository = {
+            create: jest.fn().mockResolvedValue({ token: 'mock-reset-token' }),
+            findByToken: jest.fn(),
+            markAsUsed: jest.fn(),
+            deleteExpired: jest.fn(),
+        };
+
+        mockEmailService = {
+            sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+        };
+
         userService = new UserServiceImpl(
             mockUserRepository,
             mockPasswordManager,
-            mockRefreshTokenRepository
+            mockRefreshTokenRepository,
+            mockPasswordResetTokenRepository,
+            mockEmailService
         );
     });
 
@@ -78,6 +95,8 @@ describe('Password Reset Functionality', () => {
 
     describe('resetPassword', () => {
         it('should throw InvalidResetTokenError for invalid token', async () => {
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(null);
+
             await expect(
                 userService.resetPassword({
                     token: 'invalid-token',
@@ -86,14 +105,51 @@ describe('Password Reset Functionality', () => {
             ).rejects.toThrow(InvalidResetTokenError);
         });
 
-        it('should succeed with valid test token (stub implementation)', async () => {
-            // The stub implementation accepts 'valid-test-token' for testing
+        it('should succeed with valid token', async () => {
+            const mockResetToken = {
+                id: 'reset-token-id',
+                token: 'hashed-token',
+                userId: mockUser.id,
+                expiresAt: new Date(Date.now() + 3600000), // 1 hour from now
+                used: false,
+                createdAt: new Date(),
+            };
+
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(mockResetToken);
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockPasswordManager.toHash.mockResolvedValue('new-hashed-password');
+            mockUserRepository.update.mockResolvedValue({ ...mockUser, password: 'new-hashed-password' });
+
             await expect(
                 userService.resetPassword({
-                    token: 'valid-test-token',
+                    token: 'valid-token',
                     password: 'NewPassword123',
                 })
             ).resolves.toBeUndefined();
+
+            expect(mockPasswordResetTokenRepository.markAsUsed).toHaveBeenCalledWith('valid-token');
+            expect(mockRefreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith(mockUser.id);
+        });
+
+        it('should throw InvalidResetTokenError if user not found', async () => {
+            const mockResetToken = {
+                id: 'reset-token-id',
+                token: 'hashed-token',
+                userId: 'non-existent-user',
+                expiresAt: new Date(Date.now() + 3600000),
+                used: false,
+                createdAt: new Date(),
+            };
+
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(mockResetToken);
+            mockUserRepository.findById.mockResolvedValue(null);
+
+            await expect(
+                userService.resetPassword({
+                    token: 'valid-token',
+                    password: 'NewPassword123',
+                })
+            ).rejects.toThrow(InvalidResetTokenError);
         });
     });
 

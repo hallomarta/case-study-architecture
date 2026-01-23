@@ -2,7 +2,7 @@ name: marta-case-study
 
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: case_study_db
       POSTGRES_USER: postgres

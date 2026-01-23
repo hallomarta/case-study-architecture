@@ -42,9 +42,14 @@ dotenv.config();
             })
         );
 
+        // Home route
+        server.get('/', (_req, res) => {
+            res.json({ status: 'ok' });
+        });
+
         // Swagger API documentation
-        server.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-        server.get('/api-docs.json', (_req, res) => {
+        server.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+        server.get('/docs.json', (_req, res) => {
             res.setHeader('Content-Type', 'application/json');
             res.send(swaggerSpec);
         });
@@ -56,17 +61,17 @@ dotenv.config();
             message: { error: 'Too many attempts, try again later' },
         });
 
-        server.use('/api/v1/users/login', authLimiter);
-        server.use('/api/v1/users/register', authLimiter);
-        server.use('/api/v1/users/forgot-password', authLimiter);
-        server.use('/api/v1/users/reset-password', authLimiter);
+        server.use('/v1/users/login', authLimiter);
+        server.use('/v1/users/register', authLimiter);
+        server.use('/v1/users/forgot-password', authLimiter);
+        server.use('/v1/users/reset-password', authLimiter);
 
         // Apply auth middleware to protected routes
-        server.use('/api/v1/users/profile', authMiddleware);
-        server.use('/api/v1/users/logout-all', authMiddleware);
-        server.use('/api/v1/users/change-password', authMiddleware);
+        server.use('/v1/users/profile', authMiddleware);
+        server.use('/v1/users/logout-all', authMiddleware);
+        server.use('/v1/users/change-password', authMiddleware);
 
-        server.use('/api/v1', app);
+        server.use('/v1', app);
 
         // Error handlers - must be last
         server.use(notFoundHandler);

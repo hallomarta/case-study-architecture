@@ -181,44 +181,44 @@ if (err instanceof ValidationError) {
 
 ### API Versioning
 
-All endpoints are versioned under `/api/v1` to enable future API evolution without breaking existing clients.
+All endpoints are versioned under `/v1` to enable future API evolution without breaking existing clients.
 
-**Base URL:** `http://localhost:9000/api/v1`
+**Base URL:** `http://localhost:9000/v1`
 
 ### Authentication Flow
 
 ```
-1. Register: POST /api/v1/users/register
+1. Register: POST /v1/users/register
    → Returns user (without password)
 
-2. Login: POST /api/v1/users/login
+2. Login: POST /v1/users/login
    → Returns { user, accessToken, refreshToken }
 
-3. Access Protected Route: GET /api/v1/users/profile
+3. Access Protected Route: GET /v1/users/profile
    → Header: Authorization: Bearer <accessToken>
 
-4. Refresh Tokens: POST /api/v1/users/refresh
+4. Refresh Tokens: POST /v1/users/refresh
    → Body: { refreshToken }
    → Returns new { user, accessToken, refreshToken }
 
-5. Logout: POST /api/v1/users/logout
+5. Logout: POST /v1/users/logout
    → Revokes single refresh token
 
-6. Logout All: POST /api/v1/users/logout-all (protected)
+6. Logout All: POST /v1/users/logout-all (protected)
    → Revokes all refresh tokens for user
 ```
 
 ### Password Management Flow
 
 ```
-1. Forgot Password: POST /api/v1/users/forgot-password
+1. Forgot Password: POST /v1/users/forgot-password
    → Always returns success (prevents email enumeration)
-   → Would send email in production
+   → Sends email with reset link
 
-2. Reset Password: POST /api/v1/users/reset-password
+2. Reset Password: POST /v1/users/reset-password
    → Validates token, updates password
 
-3. Change Password: PUT /api/v1/users/change-password (protected)
+3. Change Password: PUT /v1/users/change-password (protected)
    → Requires current password
    → Revokes all refresh tokens
 ```
@@ -227,17 +227,17 @@ All endpoints are versioned under `/api/v1` to enable future API evolution witho
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/api/v1/health-check` | No | Health check |
-| POST | `/api/v1/users/register` | No | Register new user |
-| POST | `/api/v1/users/login` | No | Login and get tokens |
-| POST | `/api/v1/users/refresh` | No | Refresh access token |
-| POST | `/api/v1/users/logout` | No | Logout (revoke refresh token) |
-| POST | `/api/v1/users/logout-all` | Yes | Logout from all devices |
-| GET | `/api/v1/users/profile` | Yes | Get user profile |
-| PUT | `/api/v1/users/profile` | Yes | Update user profile |
-| POST | `/api/v1/users/forgot-password` | No | Request password reset |
-| POST | `/api/v1/users/reset-password` | No | Reset password with token |
-| PUT | `/api/v1/users/change-password` | Yes | Change password |
+| GET | `/v1/health-check` | No | Health check |
+| POST | `/v1/users/register` | No | Register new user |
+| POST | `/v1/users/login` | No | Login and get tokens |
+| POST | `/v1/users/refresh` | No | Refresh access token |
+| POST | `/v1/users/logout` | No | Logout (revoke refresh token) |
+| POST | `/v1/users/logout-all` | Yes | Logout from all devices |
+| GET | `/v1/users/profile` | Yes | Get user profile |
+| PUT | `/v1/users/profile` | Yes | Update user profile |
+| POST | `/v1/users/forgot-password` | No | Request password reset |
+| POST | `/v1/users/reset-password` | No | Reset password with token |
+| PUT | `/v1/users/change-password` | Yes | Change password |
 
 ## Testing Strategy
 
@@ -283,14 +283,14 @@ yarn lint:fix           # Fix linting issues
 
 ### Accessing Services
 
-| Service | URL |
-|---------|-----|
-| API | http://localhost:9000/api/v1 |
-| Swagger UI | http://localhost:9000/api-docs |
-| Swagger JSON | http://localhost:9000/api-docs.json |
-| pgAdmin | http://localhost:5050 |
-| Traefik Dashboard | http://localhost:8280 |
-| Mailhog (Email UI) | http://localhost:8025 |
+| Service | Direct URL | Traefik URL |
+|---------|------------|-------------|
+| API | http://localhost:9000/v1 | http://api.localhost/v1 |
+| Swagger UI | http://localhost:9000/docs | http://api.localhost/docs |
+| Swagger JSON | http://localhost:9000/docs.json | http://api.localhost/docs.json |
+| pgAdmin | http://localhost:5050 | http://pgadmin.localhost |
+| Mailhog (Email UI) | http://localhost:8025 | http://mail.localhost |
+| Traefik Dashboard | http://localhost:8280 | - |
 
 ## Future Improvements
 

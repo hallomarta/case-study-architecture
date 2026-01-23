@@ -6,8 +6,10 @@ import request from 'supertest';
 import type { User } from '../../entities/user';
 import { TYPES } from '../../lib/types';
 import { authMiddleware } from '../../middleware/auth.middleware';
+import type { PasswordResetTokenRepository } from '../../repositories/password-reset-token-repository';
 import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
+import type { EmailService } from '../../services/email-service';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import { PasswordManagerServiceImpl } from '../../services/password-manager-service';
 import { UserServiceImpl } from '../../services/user-service';
@@ -16,6 +18,8 @@ describe('User Controller Integration Tests', () => {
     let app: Express;
     let mockUserRepository: jest.Mocked<UserRepository>;
     let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
+    let mockPasswordResetTokenRepository: jest.Mocked<PasswordResetTokenRepository>;
+    let mockEmailService: jest.Mocked<EmailService>;
     let passwordManager: PasswordManagerService;
     let container: Container;
 
@@ -50,6 +54,17 @@ describe('User Controller Integration Tests', () => {
             revokeAllForUser: jest.fn(),
         };
 
+        mockPasswordResetTokenRepository = {
+            create: jest.fn().mockResolvedValue({ token: 'mock-reset-token' }),
+            findByToken: jest.fn(),
+            markAsUsed: jest.fn(),
+            deleteExpired: jest.fn(),
+        };
+
+        mockEmailService = {
+            sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+        };
+
         // Use real password manager for integration tests
         passwordManager = new PasswordManagerServiceImpl();
 
@@ -61,6 +76,12 @@ describe('User Controller Integration Tests', () => {
         container
             .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
             .toConstantValue(mockRefreshTokenRepository);
+        container
+            .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
+            .toConstantValue(mockPasswordResetTokenRepository);
+        container
+            .bind<EmailService>(TYPES.EmailService)
+            .toConstantValue(mockEmailService);
         container
             .bind<PasswordManagerService>(TYPES.PasswordManagerService)
             .toConstantValue(passwordManager);
@@ -663,6 +684,8 @@ describe('User Controller Integration Tests', () => {
 
     describe('POST /users/reset-password', () => {
         it('should return 400 for invalid token', async () => {
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(null);
+
             const response = await request(app)
                 .post('/users/reset-password')
                 .send({ token: 'invalid-token', password: 'NewPassword123' });
@@ -671,11 +694,25 @@ describe('User Controller Integration Tests', () => {
             expect(response.body.error).toBe('Invalid or expired reset token');
         });
 
-        it('should succeed with valid test token', async () => {
+        it('should succeed with valid token', async () => {
+            const mockUser = createMockUser();
+            const mockResetToken = {
+                id: 'reset-token-id',
+                token: 'hashed-token',
+                userId: mockUser.id,
+                expiresAt: new Date(Date.now() + 3600000),
+                used: false,
+                createdAt: new Date(),
+            };
+
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(mockResetToken);
+            mockUserRepository.findById.mockResolvedValue(mockUser);
+            mockUserRepository.update.mockResolvedValue({ ...mockUser, password: 'new-hashed' });
+
             const response = await request(app)
                 .post('/users/reset-password')
                 .send({
-                    token: 'valid-test-token',
+                    token: 'valid-token',
                     password: 'NewPassword123',
                 });
 
@@ -683,6 +720,7 @@ describe('User Controller Integration Tests', () => {
             expect(response.body.message).toBe(
                 'Password has been reset successfully'
             );
+            expect(mockPasswordResetTokenRepository.markAsUsed).toHaveBeenCalled();
         });
 
         it('should return 400 when token or password missing', async () => {

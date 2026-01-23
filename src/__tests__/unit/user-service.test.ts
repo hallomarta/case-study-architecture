@@ -1,7 +1,9 @@
 import jwt from 'jsonwebtoken';
 import type { User } from '../../entities/user';
+import type { PasswordResetTokenRepository } from '../../repositories/password-reset-token-repository';
 import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
+import type { EmailService } from '../../services/email-service';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import {
     EmailAlreadyExistsError,
@@ -15,6 +17,8 @@ describe('UserService', () => {
     let mockUserRepository: jest.Mocked<UserRepository>;
     let mockPasswordManager: jest.Mocked<PasswordManagerService>;
     let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
+    let mockPasswordResetTokenRepository: jest.Mocked<PasswordResetTokenRepository>;
+    let mockEmailService: jest.Mocked<EmailService>;
 
     const mockUser: User = {
         id: 'test-uuid-123',
@@ -46,10 +50,23 @@ describe('UserService', () => {
             revokeAllForUser: jest.fn(),
         };
 
+        mockPasswordResetTokenRepository = {
+            create: jest.fn().mockResolvedValue({ token: 'mock-reset-token' }),
+            findByToken: jest.fn(),
+            markAsUsed: jest.fn(),
+            deleteExpired: jest.fn(),
+        };
+
+        mockEmailService = {
+            sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+        };
+
         userService = new UserServiceImpl(
             mockUserRepository,
             mockPasswordManager,
-            mockRefreshTokenRepository
+            mockRefreshTokenRepository,
+            mockPasswordResetTokenRepository,
+            mockEmailService
         );
     });
 
