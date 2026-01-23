@@ -14,8 +14,8 @@ const options: swaggerJsdoc.Options = {
         },
         servers: [
             {
-                url: '/partner-app/api',
-                description: 'API Server',
+                url: '/api/v1',
+                description: 'API Server v1',
             },
         ],
         tags: [

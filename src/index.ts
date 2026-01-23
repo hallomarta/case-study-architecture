@@ -56,17 +56,17 @@ dotenv.config();
             message: { error: 'Too many attempts, try again later' },
         });
 
-        server.use('/partner-app/api/users/login', authLimiter);
-        server.use('/partner-app/api/users/register', authLimiter);
-        server.use('/partner-app/api/users/forgot-password', authLimiter);
-        server.use('/partner-app/api/users/reset-password', authLimiter);
+        server.use('/api/v1/users/login', authLimiter);
+        server.use('/api/v1/users/register', authLimiter);
+        server.use('/api/v1/users/forgot-password', authLimiter);
+        server.use('/api/v1/users/reset-password', authLimiter);
 
         // Apply auth middleware to protected routes
-        server.use('/partner-app/api/users/profile', authMiddleware);
-        server.use('/partner-app/api/users/logout-all', authMiddleware);
-        server.use('/partner-app/api/users/change-password', authMiddleware);
+        server.use('/api/v1/users/profile', authMiddleware);
+        server.use('/api/v1/users/logout-all', authMiddleware);
+        server.use('/api/v1/users/change-password', authMiddleware);
 
-        server.use('/partner-app/api', app);
+        server.use('/api/v1', app);
 
         // Error handlers - must be last
         server.use(notFoundHandler);
