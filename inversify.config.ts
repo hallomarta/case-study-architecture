@@ -3,6 +3,7 @@ import { Container } from 'inversify';
 import { HealthCheckController } from './src/lib/base-controller';
 import { UserController } from './src/controllers/user-controller';
 import { AuditEventHandler } from './src/events/handlers/audit-handler';
+import { GlobalErrorFilter } from './src/middleware/global-error-filter';
 
 import {
     EmailService,
@@ -61,6 +62,12 @@ diContainer
 
 // bind event handlers
 diContainer.bind(AuditEventHandler).toSelf().inSingletonScope();
+
+// bind error filter for global error handling
+diContainer.bind(GlobalErrorFilter).toSelf().inSingletonScope();
+
+// Re-export GlobalErrorFilter for use in index.ts
+export { GlobalErrorFilter };
 
 /**
  * Initialize event handlers after DI container is set up and DB is connected.

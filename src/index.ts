@@ -6,7 +6,7 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import "reflect-metadata";
 import swaggerUi from "swagger-ui-express";
-import { diContainer, initializeEventHandlers } from "../inversify.config";
+import { diContainer, initializeEventHandlers, GlobalErrorFilter } from "../inversify.config";
 import { swaggerSpec } from "./config/swagger";
 import { TYPES, logger } from "./lib/index";
 import { authMiddleware, errorHandler, notFoundHandler } from "./middleware";
@@ -31,6 +31,9 @@ dotenv.config();
       logger: false, // Disable Inversify's Winston logger, use Pino instead
       useJson: true,
     });
+
+    // Register global error filter to handle all errors properly
+    adapter.useGlobalFilters(GlobalErrorFilter);
 
     const app: express.Application = await adapter.build();
 
