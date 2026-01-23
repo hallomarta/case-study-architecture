@@ -1,0 +1,269 @@
+# Design Documentation
+
+This document outlines the architectural decisions, security measures, and implementation choices made for the User Authentication Service.
+
+## Architecture Overview
+
+```
+src/
+├── config/          # Application configuration (Swagger)
+├── controllers/     # HTTP request handlers with OpenAPI docs
+├── entities/        # TypeORM entities (User, RefreshToken)
+├── lib/             # Shared utilities (errors, logger, types)
+├── middleware/      # Express middleware (auth, error handling)
+├── migrations/      # TypeORM database migrations
+├── repositories/    # Data access layer
+├── schemas/         # Zod validation schemas
+└── services/        # Business logic layer
+```
+
+### Design Principles
+
+1. **Clean Architecture** - Clear separation between controllers, services, and repositories
+2. **Dependency Injection** - Inversify container for loose coupling and testability
+3. **Single Responsibility** - Each class/module has one clear purpose
+4. **Repository Pattern** - Data access abstracted behind interfaces
+
+## Tooling & Configuration Updates
+
+### Node.js 24
+
+Upgraded from the original Node.js 18 to **Node.js 24** for:
+
+- Latest JavaScript features and performance improvements
+- Native TypeScript-related improvements
+- Better ESM support
+
+### TypeScript Configuration
+
+Updated `tsconfig.json` for modern Node.js compatibility:
+
+```json
+{
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024"]
+}
+```
+
+**Rationale**: The `Bundler` module resolution is recommended for modern TypeScript projects with bundlers or modern Node.js, providing better compatibility with ESM/CJS interop.
+
+### Biome (Replacing ESLint + Prettier)
+
+Migrated from ESLint and Prettier to **Biome** for linting and formatting.
+
+**Rationale**:
+
+- Single tool for both linting and formatting
+- Significantly faster (written in Rust)
+- Simpler configuration
+- Built-in import organization
+- Compatible with Inversify decorators via `unsafeParameterDecoratorsEnabled`
+
+### Inversify HTTP Framework
+
+Upgraded from `inversify-express-utils` to the newer `@inversifyjs/http-core` and `@inversifyjs/http-express`.
+
+**Rationale**:
+
+- Active maintenance and updates
+- Better TypeScript support
+- Cleaner decorator API
+- Improved middleware handling
+
+## Security Implementation
+
+### Password Hashing
+
+- **Algorithm**: Node.js native `scrypt` (memory-hard, resistant to GPU attacks)
+- **Salt**: 16 bytes of cryptographically random data per password
+- **Key Length**: 64 bytes
+- **Storage Format**: `hash.salt` (base64 encoded)
+
+```typescript
+// Password is never stored in plain text
+const salt = randomBytes(16).toString('hex');
+const hash = await scrypt(password, salt, 64);
+return `${hash.toString('hex')}.${salt}`;
+```
+
+### JWT Authentication
+
+- **Access Token**: Short-lived (1 hour default), contains minimal claims
+- **Refresh Token**: Long-lived (7 days), stored in database, single-use
+- **Token Rotation**: Old refresh tokens are revoked on use
+- **Claims**: Only `userId` and `email` (no sensitive data)
+
+### Security Headers & Protection
+
+- **Helmet**: Security headers (CSP, X-Frame-Options, etc.)
+- **CORS**: Configurable origin restriction
+- **Rate Limiting**: 5 attempts per 15 minutes on auth endpoints
+- **Input Validation**: Zod schemas validate all request bodies
+
+### Password Requirements
+
+- Minimum 8 characters
+- At least one uppercase letter
+- At least one lowercase letter
+- At least one number
+
+## Key Design Decisions
+
+### 1. Zod over class-validator
+
+**Choice**: Zod for request validation instead of class-validator.
+
+**Rationale**:
+
+- TypeScript-first with excellent type inference
+- Functional approach (no decorators on DTOs)
+- Schemas can be composed and reused
+- Better error messages out of the box
+
+### 2. Centralized Error Handling
+
+**Choice**: Custom `HttpError` hierarchy with global error handler.
+
+**Rationale**:
+
+- Controllers throw exceptions instead of returning error responses
+- Single place for error formatting and logging
+- Consistent error response format across all endpoints
+- Domain-specific errors (EmailAlreadyExistsError, InvalidCredentialsError)
+
+```typescript
+// Controllers simply throw
+throw new ValidationError(zodError);
+throw new EmailAlreadyExistsError();
+
+// Global handler catches and formats
+if (err instanceof ValidationError) {
+    res.status(err.statusCode).json({ errors: err.errors });
+}
+```
+
+### 3. Refresh Token Strategy
+
+**Choice**: Database-stored refresh tokens with rotation.
+
+**Rationale**:
+
+- Tokens can be revoked (logout, security breach)
+- Single-use prevents token replay attacks
+- Support for "logout from all devices"
+- Stateful but more secure than stateless alternatives
+
+### 4. Structured Logging with Pino
+
+**Choice**: Pino logger instead of console.log.
+
+**Rationale**:
+
+- JSON output in production (machine-parseable)
+- Pretty output in development (human-readable)
+- Silent in tests (no noise)
+- Structured context (userId, error details)
+
+### 5. TypeORM Migrations
+
+**Choice**: Manual migrations instead of `synchronize: true`.
+
+**Rationale**:
+
+- Safe for production deployments
+- Version-controlled schema changes
+- Reversible migrations
+- Explicit control over database structure
+
+## API Design
+
+### Authentication Flow
+
+```
+1. Register: POST /users/register
+   → Returns user (without password)
+
+2. Login: POST /users/login
+   → Returns { user, accessToken, refreshToken }
+
+3. Access Protected Route: GET /users/profile
+   → Header: Authorization: Bearer <accessToken>
+
+4. Refresh Tokens: POST /users/refresh
+   → Body: { refreshToken }
+   → Returns new { user, accessToken, refreshToken }
+
+5. Logout: POST /users/logout
+   → Revokes single refresh token
+
+6. Logout All: POST /users/logout-all (protected)
+   → Revokes all refresh tokens for user
+```
+
+### Password Management Flow
+
+```
+1. Forgot Password: POST /users/forgot-password
+   → Always returns success (prevents email enumeration)
+   → Would send email in production
+
+2. Reset Password: POST /users/reset-password
+   → Validates token, updates password
+
+3. Change Password: PUT /users/change-password (protected)
+   → Requires current password
+   → Revokes all refresh tokens
+```
+
+## Testing Strategy
+
+### Unit Tests
+
+- Services tested with mocked repositories
+- Password manager tested with real crypto
+- Auth middleware tested with mock JWT
+
+### Integration Tests
+
+- Full request/response cycle with supertest
+- Real password hashing, mocked database
+- Auth flow tested end-to-end
+
+### Security Tests
+
+- Password never in plain text
+- Unique salts per password
+- JWT contains no sensitive data
+- Token expiration verified
+
+## Development Environment
+
+### Docker Compose Stack
+
+- **PostgreSQL**: Database
+- **Node.js App**: Hot-reloading with tsx
+- **pgAdmin**: Database management UI
+- **Traefik**: Reverse proxy with hostname routing
+
+### Available Commands
+
+```bash
+yarn docker:up          # Start all services
+yarn docker:down        # Stop all services
+yarn docker:migration:run   # Run migrations in container
+yarn test:coverage      # Run tests with coverage
+yarn lint:fix           # Fix linting issues
+```
+
+## Future Improvements
+
+If this were a production system, I would add:
+
+1. **Email Integration**: Real email sending for password reset
+2. **Account Lockout**: Lock account after N failed attempts
+3. **Password History**: Prevent reuse of recent passwords
+4. **2FA Support**: TOTP or SMS verification
+5. **Audit Logging**: Track login attempts and profile changes
+6. **Session Management UI**: Allow users to see/revoke active sessions
