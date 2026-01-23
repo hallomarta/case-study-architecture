@@ -2,16 +2,21 @@ import { Container } from 'inversify';
 
 import { HealthCheckController } from './src/lib/base-controller';
 import { UserController } from './src/controllers/user-controller';
+import { AuditEventHandler } from './src/events/handlers/audit-handler';
 
 import {
     EmailService,
     EmailServiceImpl,
+    EventBus,
+    EventBusImpl,
     PasswordManagerService,
     PasswordManagerServiceImpl,
     UserService,
     UserServiceImpl,
 } from './src/services/index';
 import {
+    AuditLogRepository,
+    AuditLogRepositoryImpl,
     PasswordResetTokenRepository,
     PasswordResetTokenRepositoryImpl,
     RefreshTokenRepository,
@@ -36,6 +41,10 @@ diContainer
     .bind<EmailService>(TYPES.EmailService)
     .to(EmailServiceImpl)
     .inSingletonScope();
+diContainer
+    .bind<EventBus>(TYPES.EventBus)
+    .to(EventBusImpl)
+    .inSingletonScope();
 diContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
 
 // bind repositories
@@ -46,3 +55,18 @@ diContainer
 diContainer
     .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
     .to(PasswordResetTokenRepositoryImpl);
+diContainer
+    .bind<AuditLogRepository>(TYPES.AuditLogRepository)
+    .to(AuditLogRepositoryImpl);
+
+// bind event handlers
+diContainer.bind(AuditEventHandler).toSelf().inSingletonScope();
+
+/**
+ * Initialize event handlers after DI container is set up and DB is connected.
+ * Call this function from the main application startup after database connection.
+ */
+export function initializeEventHandlers(): void {
+    const auditHandler = diContainer.get(AuditEventHandler);
+    auditHandler.initialize();
+}

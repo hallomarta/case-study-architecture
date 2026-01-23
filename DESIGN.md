@@ -336,6 +336,79 @@ yarn lint:fix           # Fix linting issues
 | Mailhog (Email UI) | http://localhost:8025 | http://mail.localhost |
 | Traefik Dashboard | http://localhost:8280 | - |
 
+## Event-Driven Audit Logging
+
+The system implements an event-driven audit logging architecture that captures authentication events for security monitoring and compliance.
+
+### Architecture
+
+```
+┌─────────────────┐     emit      ┌─────────────┐
+│   UserService   │ ───────────▶  │   EventBus  │
+└─────────────────┘               └──────┬──────┘
+                                         │
+                          ┌──────────────┼──────────────┐
+                          ▼                             ▼
+                  ┌───────────────┐            ┌───────────────┐
+                  │ Pino Logger   │            │  AuditLog DB  │
+                  │ (immediate)   │            │  (persistent) │
+                  └───────────────┘            └───────────────┘
+```
+
+### Events Captured
+
+| Event | Description | Metadata |
+|-------|-------------|----------|
+| `user.registered` | New user registration | firstName, lastName |
+| `user.login.success` | Successful login | - |
+| `user.login.failed` | Failed login attempt | reason (user_not_found, invalid_password) |
+| `user.logout` | User logout | - |
+| `user.password.reset.requested` | Password reset email sent | userExists (for non-existent emails) |
+| `user.password.reset.completed` | Password successfully reset | - |
+
+### Event Payload
+
+Each event includes:
+
+```typescript
+{
+  eventType: string;      // e.g., 'user.login.success'
+  userId?: string;        // UUID (null for failed logins with unknown email)
+  email: string;          // Email address involved
+  ipAddress?: string;     // Client IP address
+  userAgent?: string;     // Client user agent
+  timestamp: Date;        // Event timestamp
+  metadata?: object;      // Additional context
+}
+```
+
+### AuditLog Entity
+
+Events are persisted to the `audit_logs` table:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | UUID | Auto-generated unique identifier |
+| `eventType` | string | Event type (indexed) |
+| `userId` | UUID | User ID if known (indexed) |
+| `email` | string | Email address (indexed) |
+| `ipAddress` | string | Client IP address |
+| `userAgent` | string | Client user agent |
+| `metadata` | JSONB | Additional event data |
+| `createdAt` | timestamp | Event timestamp (indexed) |
+
+### Querying Audit Logs
+
+```bash
+# View recent audit events
+docker exec marta-case-study-db-1 psql -U postgres -d case_study_db \
+  -c "SELECT \"eventType\", email, \"ipAddress\", \"createdAt\" FROM audit_logs ORDER BY \"createdAt\" DESC LIMIT 10;"
+
+# View failed login attempts
+docker exec marta-case-study-db-1 psql -U postgres -d case_study_db \
+  -c "SELECT * FROM audit_logs WHERE \"eventType\" = 'user.login.failed' ORDER BY \"createdAt\" DESC;"
+```
+
 ## Future Improvements
 
 If this were a production system, I would add:
@@ -343,8 +416,7 @@ If this were a production system, I would add:
 1. **Account Lockout**: Lock account after N failed attempts
 2. **Password History**: Prevent reuse of recent passwords
 3. **2FA Support**: TOTP or SMS verification
-4. **Audit Logging**: Track login attempts and profile changes
-5. **Session Management UI**: Allow users to see/revoke active sessions
+4. **Session Management UI**: Allow users to see/revoke active sessions
 
 ## Email Testing with Mailhog
 

@@ -1,92 +1,97 @@
-import 'reflect-metadata';
-import { InversifyExpressHttpAdapter } from '@inversifyjs/http-express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import express from 'express';
-import rateLimit from 'express-rate-limit';
-import helmet from 'helmet';
-import swaggerUi from 'swagger-ui-express';
-import { diContainer } from '../inversify.config';
-import { swaggerSpec } from './config/swagger';
-import { logger, TYPES } from './lib/index';
-import { authMiddleware, errorHandler, notFoundHandler } from './middleware';
-import { getDataSource } from './typeormconfig';
+import { InversifyExpressHttpAdapter } from "@inversifyjs/http-express";
+import cors from "cors";
+import dotenv from "dotenv";
+import express from "express";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
+import "reflect-metadata";
+import swaggerUi from "swagger-ui-express";
+import { diContainer, initializeEventHandlers } from "../inversify.config";
+import { swaggerSpec } from "./config/swagger";
+import { TYPES, logger } from "./lib/index";
+import { authMiddleware, errorHandler, notFoundHandler } from "./middleware";
+import { getDataSource } from "./typeormconfig";
 
 dotenv.config();
 
 (async () => {
-    try {
-        // DB setup
-        const dataSource = await getDataSource();
-        await dataSource.initialize();
-        logger.info('Database connected successfully');
-        diContainer.bind(TYPES.DB).toConstantValue(dataSource);
+  try {
+    // DB setup
+    const dataSource = await getDataSource();
+    await dataSource.initialize();
+    logger.info("Database connected successfully");
+    diContainer.bind(TYPES.DB).toConstantValue(dataSource);
 
-        // Create app server using the new Inversify HTTP adapter
-        const adapter = new InversifyExpressHttpAdapter(diContainer, {
-            logger: false, // Disable Inversify's Winston logger, use Pino instead
-            useJson: true,
-        });
+    // Initialize event handlers (for audit logging)
+    initializeEventHandlers();
+    logger.info("Event handlers initialized");
 
-        const app: express.Application = await adapter.build();
+    // Create app server using the new Inversify HTTP adapter
+    const adapter = new InversifyExpressHttpAdapter(diContainer, {
+      logger: false, // Disable Inversify's Winston logger, use Pino instead
+      useJson: true,
+    });
 
-        // Mount routes under /partner-app/api
-        const server = express();
+    const app: express.Application = await adapter.build();
 
-        // Trust proxy (for rate limiting behind Traefik/nginx)
-        server.set('trust proxy', 1);
+    // Mount routes under /partner-app/api
+    const server = express();
 
-        // Security middleware
-        server.use(helmet());
-        server.use(
-            cors({
-                origin: process.env.CORS_ORIGIN || '*',
-                credentials: true,
-            })
-        );
+    // Trust proxy (for rate limiting behind Traefik/nginx)
+    server.set("trust proxy", 1);
 
-        // Home route
-        server.get('/', (_req, res) => {
-            res.json({ status: 'ok' });
-        });
+    // Security middleware
+    server.use(helmet());
+    server.use(
+      cors({
+        origin: process.env.CORS_ORIGIN || "*",
+        credentials: true,
+      }),
+    );
 
-        // Swagger API documentation
-        server.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-        server.get('/docs.json', (_req, res) => {
-            res.setHeader('Content-Type', 'application/json');
-            res.send(swaggerSpec);
-        });
+    // Home route
+    server.get("/", (_req, res) => {
+      res.json({ status: "ok" });
+    });
 
-        // Rate limiting for auth endpoints
-        const authLimiter = rateLimit({
-            windowMs: 15 * 60 * 1000, // 15 minutes
-            max: 5, // 5 attempts
-            message: { error: 'Too many attempts, try again later' },
-        });
+    // Swagger API documentation
+    server.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+    server.get("/docs.json", (_req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      res.send(swaggerSpec);
+    });
 
-        server.use('/v1/users/login', authLimiter);
-        server.use('/v1/users/register', authLimiter);
-        server.use('/v1/users/forgot-password', authLimiter);
-        server.use('/v1/users/reset-password', authLimiter);
+    // Rate limiting for auth endpoints
+    const authLimiter = rateLimit({
+      windowMs: 15 * 60 * 1000, // 15 minutes
+      max: 5, // 5 attempts
+      message: { error: "Too many attempts, try again later" },
+    });
 
-        // Apply auth middleware to protected routes
-        server.use('/v1/users/profile', authMiddleware);
-        server.use('/v1/users/logout-all', authMiddleware);
-        server.use('/v1/users/change-password', authMiddleware);
+    server.use("/v1/users/login", authLimiter);
+    server.use("/v1/users/register", authLimiter);
+    server.use("/v1/users/forgot-password", authLimiter);
+    server.use("/v1/users/reset-password", authLimiter);
 
-        server.use('/v1', app);
+    // Apply auth middleware to protected routes
+    server.use("/v1/users/profile", authMiddleware);
+    server.use("/v1/users/logout-all", authMiddleware);
+    server.use("/v1/users/change-password", authMiddleware);
+    server.use("/v1/users/audit-logs", authMiddleware);
 
-        // Error handlers - must be last
-        server.use(notFoundHandler);
-        server.use(errorHandler);
+    server.use("/v1", app);
 
-        const PORT = process.env.PORT || 9000;
+    // Error handlers - must be last
+    server.use(notFoundHandler);
+    server.use(errorHandler);
 
-        server.listen(PORT, () => {
-            logger.info({ port: PORT }, 'Server listening');
-        });
-    } catch (err) {
-        logger.fatal({ err }, 'Failed to start server');
-        process.exit(1);
-    }
+    const PORT = process.env.PORT || 9000;
+
+    server.listen(PORT, () => {
+      logger.info({ port: PORT }, "Server listening");
+    });
+  } catch (err) {
+    logger.fatal({ err }, "Failed to start server");
+    process.exit(1);
+  }
 })();

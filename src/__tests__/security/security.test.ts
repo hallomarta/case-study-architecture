@@ -4,6 +4,7 @@ import type { PasswordResetTokenRepository } from '../../repositories/password-r
 import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
 import type { EmailService } from '../../services/email-service';
+import type { EventBus } from '../../services/event-bus';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import { PasswordManagerServiceImpl } from '../../services/password-manager-service';
 import { UserServiceImpl } from '../../services/user-service';
@@ -85,6 +86,7 @@ describe('Security Tests', () => {
         let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
         let mockPasswordResetTokenRepository: jest.Mocked<PasswordResetTokenRepository>;
         let mockEmailService: jest.Mocked<EmailService>;
+        let mockEventBus: jest.Mocked<EventBus>;
 
         const mockUser: User = {
             id: 'user-uuid-123',
@@ -130,12 +132,19 @@ describe('Security Tests', () => {
                 sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
             };
 
+            mockEventBus = {
+                emit: jest.fn(),
+                on: jest.fn(),
+                off: jest.fn(),
+            };
+
             userService = new UserServiceImpl(
                 mockUserRepository,
                 mockPasswordManager,
                 mockRefreshTokenRepository,
                 mockPasswordResetTokenRepository,
-                mockEmailService
+                mockEmailService,
+                mockEventBus
             );
         });
 
@@ -258,6 +267,7 @@ describe('Security Tests', () => {
         let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
         let mockPasswordResetTokenRepository: jest.Mocked<PasswordResetTokenRepository>;
         let mockEmailService: jest.Mocked<EmailService>;
+        let mockEventBus: jest.Mocked<EventBus>;
 
         const mockUser: User = {
             id: 'user-uuid-123',
@@ -303,12 +313,19 @@ describe('Security Tests', () => {
                 sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
             };
 
+            mockEventBus = {
+                emit: jest.fn(),
+                on: jest.fn(),
+                off: jest.fn(),
+            };
+
             userService = new UserServiceImpl(
                 mockUserRepository,
                 mockPasswordManager,
                 mockRefreshTokenRepository,
                 mockPasswordResetTokenRepository,
-                mockEmailService
+                mockEmailService,
+                mockEventBus
             );
         });
 

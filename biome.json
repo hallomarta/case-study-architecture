@@ -5,7 +5,8 @@
         "rules": {
             "recommended": true,
             "correctness": {
-                "noUnusedFunctionParameters": "off"
+                "noUnusedFunctionParameters": "off",
+                "noUnusedImports": "off"
             }
         }
     },

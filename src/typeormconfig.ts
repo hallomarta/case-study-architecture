@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { AuditLog } from './entities/audit-log';
 import { PasswordResetToken } from './entities/password-reset-token';
 import { RefreshToken } from './entities/refresh-token';
 import { User } from './entities/user';
@@ -13,7 +14,7 @@ const dataSourceOptions = {
     username: process.env.DATABASE_USER || 'postgres',
     password: process.env.DATABASE_PASSWORD || 'your_password',
     database: process.env.DATABASE_NAME || 'case_study_db',
-    entities: [User, RefreshToken, PasswordResetToken],
+    entities: [User, RefreshToken, PasswordResetToken, AuditLog],
     migrationsTableName: 'migrations',
     synchronize: false, // Use migrations instead
     logging: !isProduction, // Enable logging in non-production

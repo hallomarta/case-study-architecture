@@ -235,6 +235,46 @@ const options: swaggerJsdoc.Options = {
                         },
                     },
                 },
+                AuditLog: {
+                    type: 'object',
+                    properties: {
+                        id: {
+                            type: 'string',
+                            format: 'uuid',
+                            description: 'Unique identifier for the audit log entry',
+                        },
+                        eventType: {
+                            type: 'string',
+                            description: 'Type of authentication event',
+                            enum: [
+                                'user.registered',
+                                'user.login.success',
+                                'user.login.failed',
+                                'user.logout',
+                                'user.password.reset.requested',
+                                'user.password.reset.completed',
+                            ],
+                            example: 'user.login.success',
+                        },
+                        ipAddress: {
+                            type: 'string',
+                            nullable: true,
+                            description: 'Client IP address',
+                            example: '192.168.1.1',
+                        },
+                        userAgent: {
+                            type: 'string',
+                            nullable: true,
+                            description: 'Client user agent',
+                            example: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+                        },
+                        createdAt: {
+                            type: 'string',
+                            format: 'date-time',
+                            description: 'When the event occurred',
+                        },
+                    },
+                },
             },
         },
     },

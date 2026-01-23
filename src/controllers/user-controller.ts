@@ -12,6 +12,7 @@ import { inject } from 'inversify';
 import { UnauthorizedError, ValidationError } from '../lib/errors';
 import { TYPES } from '../lib/types';
 import type { AuthenticatedRequest } from '../middleware/auth.middleware';
+import type { AuditLogRepository } from '../repositories/audit-log-repository';
 import {
     changePasswordSchema,
     forgotPasswordSchema,
@@ -21,7 +22,17 @@ import {
     resetPasswordSchema,
     updateProfileSchema,
 } from '../schemas/user.schema';
-import type { UserService } from '../services/user-service';
+import type { RequestContext, UserService } from '../services/user-service';
+
+/**
+ * Extract request context (IP, user agent) for audit logging
+ */
+function getRequestContext(req: Request): RequestContext {
+    return {
+        ipAddress: req.ip || req.socket.remoteAddress,
+        userAgent: req.get('user-agent'),
+    };
+}
 
 /**
  * @swagger
@@ -35,7 +46,11 @@ import type { UserService } from '../services/user-service';
  */
 @Controller('/users')
 export class UserController {
-    constructor(@inject(TYPES.UserService) private userService: UserService) {}
+    constructor(
+        @inject(TYPES.UserService) private userService: UserService,
+        @inject(TYPES.AuditLogRepository)
+        private auditLogRepository: AuditLogRepository
+    ) {}
 
     /**
      * @swagger
@@ -71,6 +86,7 @@ export class UserController {
      */
     @Post('/register')
     async register(
+        @Req() req: Request,
         @Body() body: unknown,
         @Response() res: ExpressResponse
     ): Promise<ExpressResponse> {
@@ -79,7 +95,7 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        const user = await this.userService.register(result.data);
+        const user = await this.userService.register(result.data, getRequestContext(req));
         return res.status(201).json(user);
     }
 
@@ -123,6 +139,7 @@ export class UserController {
      */
     @Post('/login')
     async login(
+        @Req() req: Request,
         @Body() body: unknown,
         @Response() res: ExpressResponse
     ): Promise<ExpressResponse> {
@@ -131,7 +148,7 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        const authResult = await this.userService.authenticate(result.data);
+        const authResult = await this.userService.authenticate(result.data, getRequestContext(req));
         return res.status(200).json(authResult);
     }
 
@@ -211,6 +228,7 @@ export class UserController {
      */
     @Post('/logout')
     async logout(
+        @Req() req: Request,
         @Body() body: unknown,
         @Response() res: ExpressResponse
     ): Promise<ExpressResponse> {
@@ -219,7 +237,7 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        await this.userService.logout(result.data.refreshToken);
+        await this.userService.logout(result.data.refreshToken, getRequestContext(req));
         return res.status(200).json({ message: 'Logged out successfully' });
     }
 
@@ -405,6 +423,7 @@ export class UserController {
      */
     @Post('/forgot-password')
     async forgotPassword(
+        @Req() req: Request,
         @Body() body: unknown,
         @Response() res: ExpressResponse
     ): Promise<ExpressResponse> {
@@ -413,7 +432,7 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        await this.userService.requestPasswordReset(result.data.email);
+        await this.userService.requestPasswordReset(result.data.email, getRequestContext(req));
 
         // Always return success to prevent email enumeration
         return res.status(200).json({
@@ -456,6 +475,7 @@ export class UserController {
      */
     @Post('/reset-password')
     async resetPassword(
+        @Req() req: Request,
         @Body() body: unknown,
         @Response() res: ExpressResponse
     ): Promise<ExpressResponse> {
@@ -464,7 +484,7 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        await this.userService.resetPassword(result.data);
+        await this.userService.resetPassword(result.data, getRequestContext(req));
         return res.status(200).json({
             message: 'Password has been reset successfully',
         });
@@ -527,5 +547,75 @@ export class UserController {
         return res.status(200).json({
             message: 'Password changed successfully',
         });
+    }
+
+    /**
+     * @swagger
+     * /users/audit-logs:
+     *   get:
+     *     summary: Get audit logs for the authenticated user
+     *     description: Returns a list of authentication events for the current user, ordered by most recent first.
+     *     tags: [Profile]
+     *     security:
+     *       - bearerAuth: []
+     *     parameters:
+     *       - in: query
+     *         name: limit
+     *         schema:
+     *           type: integer
+     *           minimum: 1
+     *           maximum: 100
+     *           default: 50
+     *         description: Maximum number of audit logs to return
+     *     responses:
+     *       200:
+     *         description: List of audit logs
+     *         content:
+     *           application/json:
+     *             schema:
+     *               type: array
+     *               items:
+     *                 $ref: '#/components/schemas/AuditLog'
+     *       401:
+     *         description: Unauthorized - invalid or missing token
+     *         content:
+     *           application/json:
+     *             schema:
+     *               $ref: '#/components/schemas/Error'
+     */
+    @Get('/audit-logs')
+    async getAuditLogs(
+        @Req() req: Request,
+        @Response() res: ExpressResponse
+    ): Promise<ExpressResponse> {
+        const authenticatedReq = req as AuthenticatedRequest;
+        const userId = authenticatedReq.user?.userId;
+
+        if (!userId) {
+            throw new UnauthorizedError();
+        }
+
+        // Parse and validate limit parameter from query string
+        const limitParam = req.query.limit;
+        const limit = Math.min(
+            Math.max(1, Number.parseInt(String(limitParam || '50'), 10) || 50),
+            100
+        );
+
+        const auditLogs = await this.auditLogRepository.findByUserId(
+            userId,
+            limit
+        );
+
+        // Return audit logs without exposing sensitive metadata
+        return res.status(200).json(
+            auditLogs.map((log) => ({
+                id: log.id,
+                eventType: log.eventType,
+                ipAddress: log.ipAddress,
+                userAgent: log.userAgent,
+                createdAt: log.createdAt,
+            }))
+        );
     }
 }

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import dotenv from 'dotenv';
 import { DataSource } from 'typeorm';
+import { AuditLog } from './entities/audit-log';
 import { PasswordResetToken } from './entities/password-reset-token';
 import { RefreshToken } from './entities/refresh-token';
 import { User } from './entities/user';
@@ -18,7 +19,7 @@ export const AppDataSource = new DataSource({
     username: process.env.DATABASE_USER || 'postgres',
     password: process.env.DATABASE_PASSWORD || 'your_password',
     database: process.env.DATABASE_NAME || 'case_study_db',
-    entities: [User, RefreshToken, PasswordResetToken],
+    entities: [User, RefreshToken, PasswordResetToken, AuditLog],
     migrations: ['src/migrations/*-*.ts'],
     migrationsTableName: 'migrations',
     synchronize: false, // Never use synchronize with migrations

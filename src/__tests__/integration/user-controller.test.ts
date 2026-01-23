@@ -10,6 +10,7 @@ import type { PasswordResetTokenRepository } from '../../repositories/password-r
 import type { RefreshTokenRepository } from '../../repositories/refresh-token-repository';
 import type { UserRepository } from '../../repositories/user-repository';
 import type { EmailService } from '../../services/email-service';
+import type { EventBus } from '../../services/event-bus';
 import type { PasswordManagerService } from '../../services/password-manager-service';
 import { PasswordManagerServiceImpl } from '../../services/password-manager-service';
 import { UserServiceImpl } from '../../services/user-service';
@@ -20,6 +21,7 @@ describe('User Controller Integration Tests', () => {
     let mockRefreshTokenRepository: jest.Mocked<RefreshTokenRepository>;
     let mockPasswordResetTokenRepository: jest.Mocked<PasswordResetTokenRepository>;
     let mockEmailService: jest.Mocked<EmailService>;
+    let mockEventBus: jest.Mocked<EventBus>;
     let passwordManager: PasswordManagerService;
     let container: Container;
 
@@ -66,6 +68,12 @@ describe('User Controller Integration Tests', () => {
             sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
         };
 
+        mockEventBus = {
+            emit: jest.fn(),
+            on: jest.fn(),
+            off: jest.fn(),
+        };
+
         // Use real password manager for integration tests
         passwordManager = new PasswordManagerServiceImpl();
 
@@ -83,6 +91,9 @@ describe('User Controller Integration Tests', () => {
         container
             .bind<EmailService>(TYPES.EmailService)
             .toConstantValue(mockEmailService);
+        container
+            .bind<EventBus>(TYPES.EventBus)
+            .toConstantValue(mockEventBus);
         container
             .bind<PasswordManagerService>(TYPES.PasswordManagerService)
             .toConstantValue(passwordManager);
