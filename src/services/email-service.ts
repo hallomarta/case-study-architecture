@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { injectable } from 'inversify';
 import type { Transporter } from 'nodemailer';
 import nodemailer from 'nodemailer';
+import { env } from '../config';
 import { logger } from '../lib/logger';
 
 // ESM-compatible __dirname
@@ -52,12 +53,12 @@ export class EmailServiceImpl implements EmailService {
     private readonly templates: Map<string, string> = new Map();
 
     constructor() {
-        this.fromAddress = process.env.SMTP_FROM || 'noreply@example.com';
-        this.appUrl = process.env.APP_URL || 'http://localhost:9000';
+        this.fromAddress = env.SMTP_FROM;
+        this.appUrl = env.APP_URL;
 
         this.transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST || 'localhost',
-            port: parseInt(process.env.SMTP_PORT || '1025', 10),
+            host: env.SMTP_HOST,
+            port: env.SMTP_PORT,
             secure: false, // Mailhog doesn't use TLS
         });
 

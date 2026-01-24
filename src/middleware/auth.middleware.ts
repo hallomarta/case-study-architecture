@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { env } from '../config';
 
 export interface JwtPayload {
     userId: string;
@@ -26,8 +27,7 @@ export function authMiddleware(
         const token = authHeader.substring(7); // Remove 'Bearer ' prefix
 
         // Verify token
-        const jwtSecret = process.env.JWT_SECRET || 'default-secret-change-me';
-        const decoded = jwt.verify(token, jwtSecret);
+        const decoded = jwt.verify(token, env.JWT_SECRET);
 
         // Attach decoded payload to request
         (req as AuthenticatedRequest).user = decoded as JwtPayload;

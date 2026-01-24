@@ -1,6 +1,5 @@
 import { InversifyExpressHttpAdapter } from '@inversifyjs/http-express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
@@ -11,12 +10,10 @@ import {
     GlobalErrorFilter,
     initializeEventHandlers,
 } from '../inversify.config';
-import { swaggerSpec } from './config/swagger';
+import { env, swaggerSpec } from './config';
 import { logger, TYPES } from './lib/index';
 import { authMiddleware, errorHandler, notFoundHandler } from './middleware';
 import { getDataSource } from './typeormconfig';
-
-dotenv.config();
 
 (async () => {
     try {
@@ -51,7 +48,7 @@ dotenv.config();
         server.use(helmet());
         server.use(
             cors({
-                origin: process.env.CORS_ORIGIN || '*',
+                origin: env.CORS_ORIGIN,
                 credentials: true,
             })
         );
@@ -68,16 +65,12 @@ dotenv.config();
             res.send(swaggerSpec);
         });
 
-        // Rate limiting for auth endpoints (configurable via env)
-        const rateLimitWindowMs =
-            Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000; // default: 15 minutes
-        const rateLimitMax = Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 5; // default: 5 attempts
-
+        // Rate limiting for auth endpoints
         const authLimiter = rateLimit({
-            windowMs: rateLimitWindowMs,
-            max: rateLimitMax,
+            windowMs: env.RATE_LIMIT_WINDOW_MS,
+            max: env.RATE_LIMIT_MAX_REQUESTS,
             message: { error: 'Too many attempts, try again later' },
-            skip: () => rateLimitMax === 0, // disable if max is 0
+            skip: () => env.RATE_LIMIT_MAX_REQUESTS === 0, // disable if max is 0
         });
 
         server.use('/v1/users/login', authLimiter);
@@ -97,10 +90,8 @@ dotenv.config();
         server.use(notFoundHandler);
         server.use(errorHandler);
 
-        const PORT = process.env.PORT || 9000;
-
-        server.listen(PORT, () => {
-            logger.info({ port: PORT }, 'Server listening');
+        server.listen(env.PORT, () => {
+            logger.info({ port: env.PORT }, 'Server listening');
         });
     } catch (err) {
         logger.fatal({ err }, 'Failed to start server');

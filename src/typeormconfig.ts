@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { env, isProduction } from './config';
 import { AuditLog } from './entities/audit-log';
 import { PasswordResetToken } from './entities/password-reset-token';
 import { RefreshToken } from './entities/refresh-token';
@@ -6,15 +7,13 @@ import { User } from './entities/user';
 import { PinoTypeOrmLogger } from './lib/typeorm-logger';
 import * as migrations from './migrations';
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const dataSourceOptions = {
     type: 'postgres' as const,
-    host: process.env.DATABASE_HOST || 'localhost',
-    port: parseInt(process.env.DATABASE_PORT || '5432', 10),
-    username: process.env.DATABASE_USER || 'postgres',
-    password: process.env.DATABASE_PASSWORD || 'your_password',
-    database: process.env.DATABASE_NAME || 'case_study_db',
+    host: env.DATABASE_HOST,
+    port: env.DATABASE_PORT,
+    username: env.DATABASE_USER,
+    password: env.DATABASE_PASSWORD,
+    database: env.DATABASE_NAME,
     entities: [User, RefreshToken, PasswordResetToken, AuditLog],
     migrations: Object.values(migrations),
     migrationsTableName: 'migrations',

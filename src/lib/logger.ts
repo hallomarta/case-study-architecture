@@ -1,10 +1,8 @@
 import pino from 'pino';
-
-const isProduction = process.env.NODE_ENV === 'production';
-const isTest = process.env.NODE_ENV === 'test';
+import { env, isProduction, isTest } from '../config';
 
 export const logger = pino({
-    level: isTest ? 'silent' : process.env.LOG_LEVEL || 'info',
+    level: isTest ? 'silent' : env.LOG_LEVEL,
     transport: isProduction
         ? undefined
         : {

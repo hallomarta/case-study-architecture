@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { isProduction } from '../config';
 import { HttpError, ValidationError } from '../lib/errors';
 import { logger } from '../lib/logger';
 
@@ -29,11 +30,8 @@ export function errorHandler(
     // Unknown errors - don't leak details in production
     const statusCode = 500;
     res.status(statusCode).json({
-        error:
-            process.env.NODE_ENV === 'production'
-                ? 'Internal server error'
-                : err.message,
-        ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
+        error: isProduction ? 'Internal server error' : err.message,
+        ...(!isProduction && { stack: err.stack }),
     });
 }
 

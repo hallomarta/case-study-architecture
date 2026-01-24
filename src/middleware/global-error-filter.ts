@@ -1,6 +1,7 @@
 import type { ErrorFilter } from '@inversifyjs/framework-core';
 import { CatchError } from '@inversifyjs/framework-core';
 import type { Request, Response } from 'express';
+import { isProduction } from '../config';
 import { HttpError, ValidationError } from '../lib/errors';
 import { logger } from '../lib/logger';
 
@@ -33,13 +34,8 @@ export class GlobalErrorFilter
         // Unknown errors - don't leak details in production
         const statusCode = 500;
         response.status(statusCode).json({
-            error:
-                process.env.NODE_ENV === 'production'
-                    ? 'Internal server error'
-                    : error.message,
-            ...(process.env.NODE_ENV !== 'production' && {
-                stack: error.stack,
-            }),
+            error: isProduction ? 'Internal server error' : error.message,
+            ...(!isProduction && { stack: error.stack }),
         });
     }
 }

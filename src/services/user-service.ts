@@ -1,5 +1,6 @@
 import { inject, injectable } from 'inversify';
 import jwt from 'jsonwebtoken';
+import { env } from '../config';
 import type { User } from '../entities/user';
 import {
     EmailAlreadyExistsError,
@@ -90,13 +91,9 @@ export class UserServiceImpl implements UserService {
         @inject(TYPES.EventBus)
         private eventBus: EventBus
     ) {
-        this.jwtSecret = process.env.JWT_SECRET || 'default-secret-change-me';
-        this.jwtExpiresIn = parseInt(process.env.JWT_EXPIRES_IN || '3600', 10);
-        // Default refresh token expiry: 7 days in seconds
-        this.refreshExpiresIn = parseInt(
-            process.env.JWT_REFRESH_EXPIRES_IN || '604800',
-            10
-        );
+        this.jwtSecret = env.JWT_SECRET;
+        this.jwtExpiresIn = env.JWT_EXPIRES_IN;
+        this.refreshExpiresIn = env.JWT_REFRESH_EXPIRES_IN;
         // Password reset token expiry: 1 hour
         this.resetTokenExpiresIn = 60 * 60 * 1000;
     }
