@@ -1,0 +1,70 @@
+---
+description: Service layer patterns with DI and event emission
+globs: src/services/**/*.ts
+alwaysApply: false
+---
+
+# Service Patterns
+
+## Structure
+
+Services are `@injectable()` classes that contain business logic:
+
+```typescript
+@injectable()
+export class ResourceServiceImpl implements ResourceService {
+    constructor(
+        @inject(TYPES.ResourceRepository) private repository: ResourceRepository,
+        @inject(TYPES.EventBus) private eventBus: EventBus
+    ) {}
+
+    async create(data: CreateDto, context?: RequestContext): Promise<Resource> {
+        const resource = await this.repository.create(data);
+        
+        this.eventBus.emit('resource.created', {
+            resourceId: resource.id,
+            ...context,
+            timestamp: new Date(),
+        });
+        
+        return resource;
+    }
+}
+```
+
+## Rules
+
+1. **Inject via constructor** - Use `@inject(TYPES.X)` for all dependencies
+2. **Emit events** - Use `EventBus` for audit-worthy actions
+3. **Use typed config** - Import `env` from `../config`, never `process.env`
+4. **Throw domain errors** - Use custom errors from `../lib/errors`
+
+## Event Emission
+
+```typescript
+// Emit events for audit logging
+this.eventBus.emit('user.login.success', {
+    userId: user.id,
+    email: user.email,
+    ipAddress: context?.ipAddress,
+    userAgent: context?.userAgent,
+    timestamp: new Date(),
+});
+```
+
+## Config Access
+
+```typescript
+// ❌ BAD
+const secret = process.env.JWT_SECRET || 'default';
+
+// ✅ GOOD
+import { env } from '../config';
+const secret = env.JWT_SECRET; // typed, validated at startup
+```
+
+## Security
+
+- Hash tokens before storage (SHA-256 for refresh/reset tokens)
+- Use `scrypt` for password hashing
+- Never return sensitive data (password hashes) in responses

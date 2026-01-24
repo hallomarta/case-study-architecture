@@ -1,0 +1,89 @@
+---
+description: Testing patterns with Jest and mocked dependencies
+globs: src/__tests__/**/*.ts
+alwaysApply: false
+---
+
+# Testing Patterns
+
+## Test Structure
+
+```
+src/__tests__/
+├── unit/           # Service tests with mocked repos
+├── integration/    # Full request/response with supertest
+├── security/       # Security-specific tests
+└── setup.ts        # Test environment setup
+```
+
+## Unit Tests
+
+Mock all dependencies:
+
+```typescript
+describe('ResourceService', () => {
+    let service: ResourceService;
+    let mockRepository: jest.Mocked<ResourceRepository>;
+
+    beforeEach(() => {
+        mockRepository = {
+            create: jest.fn(),
+            findById: jest.fn(),
+            update: jest.fn(),
+        };
+
+        service = new ResourceServiceImpl(
+            mockRepository,
+            mockEventBus,
+            mockPasswordManager
+        );
+    });
+
+    it('should create resource', async () => {
+        mockRepository.create.mockResolvedValue(mockResource);
+        
+        const result = await service.create(createData);
+        
+        expect(result).toEqual(mockResource);
+        expect(mockRepository.create).toHaveBeenCalledWith(createData);
+    });
+});
+```
+
+## Integration Tests
+
+Use supertest with real password hashing, mocked DB:
+
+```typescript
+describe('POST /resource', () => {
+    it('should create with valid data', async () => {
+        mockRepository.create.mockResolvedValue(mockResource);
+
+        const response = await request(app)
+            .post('/resource')
+            .send({ name: 'Test' });
+
+        expect(response.status).toBe(201);
+        expect(response.body.name).toBe('Test');
+    });
+});
+```
+
+## Running Tests
+
+```bash
+yarn test                           # All tests
+yarn test --testPathPatterns="unit" # Unit only
+yarn test --testPathPatterns="integration"
+yarn test:coverage                  # With coverage
+```
+
+## Test Setup
+
+`setup.ts` configures test environment:
+
+```typescript
+// JWT_SECRET must be at least 32 characters
+process.env.JWT_SECRET = 'test-jwt-secret-for-unit-tests-only-32chars';
+process.env.NODE_ENV = 'test';
+```

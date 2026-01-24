@@ -1,0 +1,83 @@
+---
+description: Repository and TypeORM patterns
+globs: src/repositories/**/*.ts
+alwaysApply: false
+---
+
+# Repository Patterns
+
+## Structure
+
+Define interface first, then implementation:
+
+```typescript
+// Interface
+export interface ResourceRepository {
+    create(data: CreateData): Promise<Resource>;
+    findById(id: string): Promise<Resource | null>;
+    update(id: string, data: Partial<UpdateData>): Promise<Resource | null>;
+}
+
+// Implementation
+@injectable()
+export class ResourceRepositoryImpl implements ResourceRepository {
+    private repository: Repository<Resource>;
+
+    constructor(@inject(TYPES.DB) dataSource: DataSource) {
+        this.repository = dataSource.getRepository(Resource);
+    }
+}
+```
+
+## Update Pattern
+
+Use TypeORM's `merge` for dynamic updates:
+
+```typescript
+// ✅ GOOD - handles any fields automatically
+async update(id: string, data: Partial<UpdateData>): Promise<Resource | null> {
+    const entity = await this.repository.findOneBy({ id });
+    if (!entity) return null;
+    
+    this.repository.merge(entity, data);
+    return this.repository.save(entity);
+}
+```
+
+## Token Hashing
+
+Always hash tokens before storage:
+
+```typescript
+import { createHash } from 'node:crypto';
+
+private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+}
+
+async create(userId: string): Promise<{ token: string }> {
+    const plainToken = randomBytes(32).toString('hex');
+    const hashedToken = this.hashToken(plainToken);
+    
+    await this.repository.save({ token: hashedToken, userId });
+    return { token: plainToken }; // Return plain, store hashed
+}
+```
+
+## Registration
+
+Add to `inversify.config.ts`:
+
+```typescript
+diContainer.bind<ResourceRepository>(TYPES.ResourceRepository)
+    .to(ResourceRepositoryImpl).inSingletonScope();
+```
+
+And add Symbol to `src/lib/types.ts`:
+
+```typescript
+export const TYPES = {
+    ResourceRepository: Symbol.for('ResourceRepository'),
+    // ...
+};
+```

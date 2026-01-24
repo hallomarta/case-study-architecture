@@ -1,0 +1,79 @@
+---
+description: TypeORM migration patterns
+globs: src/migrations/**/*.ts
+alwaysApply: false
+---
+
+# Migration Patterns
+
+## Naming Convention
+
+```
+{timestamp}-{DescriptiveName}.ts
+1737654000000-CreateUsersTable.ts
+1737654100000-AddEmailIndex.ts
+```
+
+## Structure
+
+```typescript
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class CreateResourceTable1737654000000 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`
+            CREATE TABLE "resources" (
+                "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                "name" varchar(255) NOT NULL,
+                "createdAt" timestamp DEFAULT now(),
+                "updatedAt" timestamp DEFAULT now()
+            )
+        `);
+        
+        await queryRunner.query(`
+            CREATE INDEX "IDX_resources_name" ON "resources" ("name")
+        `);
+    }
+
+    public async down(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resources_name"`);
+        await queryRunner.query(`DROP TABLE IF EXISTS "resources"`);
+    }
+}
+```
+
+## Rules
+
+1. **Always implement `down`** - Enable rollbacks
+2. **Use raw SQL** - More control than query builder
+3. **Quote identifiers** - `"tableName"` for PostgreSQL
+4. **Create indexes** - For frequently queried columns
+5. **Export from index** - Add to `src/migrations/index.ts`
+
+## Foreign Keys
+
+```typescript
+// With CASCADE delete
+await queryRunner.query(`
+    ALTER TABLE "tokens"
+    ADD CONSTRAINT "FK_tokens_userId"
+    FOREIGN KEY ("userId") REFERENCES "users"("id")
+    ON DELETE CASCADE
+`);
+
+// With SET NULL (preserves audit history)
+await queryRunner.query(`
+    ALTER TABLE "audit_logs"
+    ADD CONSTRAINT "FK_audit_userId"
+    FOREIGN KEY ("userId") REFERENCES "users"("id")
+    ON DELETE SET NULL
+`);
+```
+
+## Commands
+
+```bash
+yarn migration:generate  # Generate from entity changes
+yarn migration:run       # Run pending migrations
+yarn migration:revert    # Revert last migration
+```

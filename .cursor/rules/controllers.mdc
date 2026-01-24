@@ -1,0 +1,60 @@
+---
+description: Controller patterns with Inversify HTTP decorators
+globs: src/controllers/**/*.ts
+alwaysApply: false
+---
+
+# Controller Patterns
+
+## Structure
+
+Controllers use `@inversifyjs/http-express` decorators:
+
+```typescript
+@controller('/resource')
+export class ResourceController {
+    constructor(
+        @inject(TYPES.ResourceService) private resourceService: ResourceService
+    ) {}
+
+    @httpPost('/')
+    async create(@request() req: Request, @response() res: Response) {
+        const result = createSchema.safeParse(req.body);
+        if (!result.success) {
+            throw new ValidationError(result.error);
+        }
+        const resource = await this.resourceService.create(result.data);
+        return res.status(201).json(resource);
+    }
+}
+```
+
+## Rules
+
+1. **Always validate with Zod** - Use `safeParse`, throw `ValidationError` on failure
+2. **Throw errors, don't return them** - Let `GlobalErrorFilter` handle formatting
+3. **Pass request context** - Use `getRequestContext(req)` for audit logging
+4. **Return proper status codes** - 201 for create, 200 for success, 204 for no content
+
+## Request Context Helper
+
+```typescript
+import { getRequestContext } from '../lib/request-context';
+
+// Pass to service methods for audit logging
+await this.service.action(data, getRequestContext(req));
+```
+
+## Error Handling
+
+```typescript
+// ❌ BAD - manual error response
+if (!user) {
+    return res.status(404).json({ error: 'Not found' });
+}
+
+// ✅ GOOD - throw custom error
+if (!user) {
+    throw new NotFoundError('User not found');
+}
+```

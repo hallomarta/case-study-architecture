@@ -1,0 +1,45 @@
+---
+description: Core project architecture and patterns - Clean Architecture with Inversify DI
+alwaysApply: true
+---
+
+# Project Architecture
+
+This is a Node.js 24 + TypeScript 5.9 authentication service using **Clean Architecture** with **Inversify** dependency injection.
+
+## Layer Structure
+
+```
+Controllers → Services → Repositories → Database
+     ↓            ↓
+   Schemas    EventBus → Handlers
+```
+
+- **Controllers**: HTTP handlers, validate with Zod, delegate to services
+- **Services**: Business logic, emit events, use repositories
+- **Repositories**: Data access via TypeORM, define interfaces
+- **Events**: Decoupled audit logging via EventBus
+
+## Key Patterns
+
+1. **Dependency Injection**: All services/repositories are injectable via `inversify.config.ts`
+2. **Interface-first repositories**: Define interface, then implementation
+3. **Centralized config**: Use `import { env } from './config'` - never `process.env` directly
+4. **Error propagation**: Throw `HttpError` subclasses, caught by `GlobalErrorFilter`
+5. **Event-driven audit**: Emit events from services, handlers persist asynchronously
+
+## Adding New Features
+
+1. Create entity in `src/entities/`
+2. Create repository interface + impl in `src/repositories/`
+3. Create service in `src/services/`
+4. Add controller methods in `src/controllers/`
+5. Register in `inversify.config.ts` with Symbol from `src/lib/types.ts`
+6. Add Zod schema in `src/schemas/`
+
+## Important Files
+
+- `inversify.config.ts` - DI container setup
+- `src/config/env.ts` - Zod-validated environment config
+- `src/lib/types.ts` - DI symbols (TYPES.ServiceName)
+- `src/lib/errors.ts` - Custom HttpError hierarchy

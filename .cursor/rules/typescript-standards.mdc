@@ -1,0 +1,64 @@
+---
+description: TypeScript coding standards and type safety rules
+globs: "**/*.ts"
+alwaysApply: false
+---
+
+# TypeScript Standards
+
+## Type Safety Rules
+
+### Never use `as` for type casting
+
+```typescript
+// ❌ BAD - unsafe type assertion
+const user = data as User;
+
+// ✅ GOOD - use type guards or Zod validation
+const result = userSchema.safeParse(data);
+if (result.success) {
+    const user = result.data; // properly typed
+}
+```
+
+### Never use `any` type
+
+```typescript
+// ❌ BAD
+function process(data: any) {}
+
+// ✅ GOOD - use unknown with type guards
+function process(data: unknown) {
+    if (isValidPayload(data)) {
+        // data is now typed
+    }
+}
+```
+
+### Use `match`/`switch` over `if`/`else if` chains
+
+```typescript
+// ❌ BAD
+if (status === 'active') { ... }
+else if (status === 'pending') { ... }
+else if (status === 'inactive') { ... }
+
+// ✅ GOOD
+switch (status) {
+    case 'active': return handleActive();
+    case 'pending': return handlePending();
+    case 'inactive': return handleInactive();
+}
+```
+
+## Import Conventions
+
+- Use `import type` for type-only imports
+- Import from barrel files (`./index`) when available
+- Use centralized config: `import { env } from '../config'`
+
+## Package Management
+
+- **Never downgrade packages** without explicit user approval
+- Use `yarn` for all package operations
+- Add specific versions, don't make up version numbers
