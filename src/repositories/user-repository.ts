@@ -46,19 +46,8 @@ export class UserRepositoryImpl implements UserRepository {
             return null;
         }
 
-        // Update only provided fields
-        if (data.firstName !== undefined) {
-            user.firstName = data.firstName;
-        }
-        if (data.lastName !== undefined) {
-            user.lastName = data.lastName;
-        }
-        if (data.password !== undefined) {
-            user.password = data.password;
-        }
-        if (data.lastLoginAt !== undefined) {
-            user.lastLoginAt = data.lastLoginAt;
-        }
+        // Merge non-undefined properties from data into user
+        this.repository.merge(user, data);
 
         return this.repository.save(user);
     }
