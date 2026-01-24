@@ -5,6 +5,7 @@
         "sourceMap": true,
         "noImplicitAny": false,
         "target": "ES2024",
+        "downlevelIteration": true,
         "lib": ["ES2024"],
         "module": "ESNext",
         "moduleResolution": "Bundler",
