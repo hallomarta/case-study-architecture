@@ -91,7 +91,10 @@ describe('Refresh Token Functionality', () => {
             mockRefreshTokenRepository.create.mockResolvedValue({
                 token: 'refresh-token-123',
             });
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                lastLoginAt: new Date(),
+            });
 
             const result = await userService.authenticate(credentials);
 

@@ -122,7 +122,9 @@ describe('Security Tests', () => {
             };
 
             mockPasswordResetTokenRepository = {
-                create: jest.fn().mockResolvedValue({ token: 'mock-reset-token' }),
+                create: jest
+                    .fn()
+                    .mockResolvedValue({ token: 'mock-reset-token' }),
                 findByToken: jest.fn(),
                 markAsUsed: jest.fn(),
                 deleteExpired: jest.fn(),
@@ -151,7 +153,10 @@ describe('Security Tests', () => {
         it('should not include sensitive data in JWT payload', async () => {
             mockUserRepository.findByEmail.mockResolvedValue(mockUser);
             mockPasswordManager.compare.mockResolvedValue(true);
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                lastLoginAt: new Date(),
+            });
 
             const result = await userService.authenticate({
                 email: 'test@example.com',
@@ -183,7 +188,10 @@ describe('Security Tests', () => {
         it('should set proper expiration time', async () => {
             mockUserRepository.findByEmail.mockResolvedValue(mockUser);
             mockPasswordManager.compare.mockResolvedValue(true);
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                lastLoginAt: new Date(),
+            });
 
             const beforeAuth = Math.floor(Date.now() / 1000);
 
@@ -303,7 +311,9 @@ describe('Security Tests', () => {
             };
 
             mockPasswordResetTokenRepository = {
-                create: jest.fn().mockResolvedValue({ token: 'mock-reset-token' }),
+                create: jest
+                    .fn()
+                    .mockResolvedValue({ token: 'mock-reset-token' }),
                 findByToken: jest.fn(),
                 markAsUsed: jest.fn(),
                 deleteExpired: jest.fn(),
@@ -349,7 +359,10 @@ describe('Security Tests', () => {
         it('should never return password hash in authenticate response', async () => {
             mockUserRepository.findByEmail.mockResolvedValue(mockUser);
             mockPasswordManager.compare.mockResolvedValue(true);
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                lastLoginAt: new Date(),
+            });
 
             const result = await userService.authenticate({
                 email: 'test@example.com',

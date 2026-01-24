@@ -105,7 +105,9 @@ describe('Password Reset Functionality', () => {
 
     describe('resetPassword', () => {
         it('should throw InvalidResetTokenError for invalid token', async () => {
-            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(null);
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(
+                null
+            );
 
             await expect(
                 userService.resetPassword({
@@ -126,10 +128,15 @@ describe('Password Reset Functionality', () => {
                 createdAt: new Date(),
             };
 
-            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(mockResetToken);
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(
+                mockResetToken
+            );
             mockUserRepository.findById.mockResolvedValue(mockUser);
             mockPasswordManager.toHash.mockResolvedValue('new-hashed-password');
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, password: 'new-hashed-password' });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                password: 'new-hashed-password',
+            });
 
             await expect(
                 userService.resetPassword({
@@ -138,8 +145,12 @@ describe('Password Reset Functionality', () => {
                 })
             ).resolves.toBeUndefined();
 
-            expect(mockPasswordResetTokenRepository.markAsUsed).toHaveBeenCalledWith('valid-token');
-            expect(mockRefreshTokenRepository.revokeAllForUser).toHaveBeenCalledWith(mockUser.id);
+            expect(
+                mockPasswordResetTokenRepository.markAsUsed
+            ).toHaveBeenCalledWith('valid-token');
+            expect(
+                mockRefreshTokenRepository.revokeAllForUser
+            ).toHaveBeenCalledWith(mockUser.id);
         });
 
         it('should throw InvalidResetTokenError if user not found', async () => {
@@ -153,7 +164,9 @@ describe('Password Reset Functionality', () => {
                 createdAt: new Date(),
             };
 
-            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(mockResetToken);
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(
+                mockResetToken
+            );
             mockUserRepository.findById.mockResolvedValue(null);
 
             await expect(

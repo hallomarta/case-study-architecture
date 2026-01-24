@@ -86,14 +86,14 @@ describe('User Controller Integration Tests', () => {
             .bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository)
             .toConstantValue(mockRefreshTokenRepository);
         container
-            .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
+            .bind<PasswordResetTokenRepository>(
+                TYPES.PasswordResetTokenRepository
+            )
             .toConstantValue(mockPasswordResetTokenRepository);
         container
             .bind<EmailService>(TYPES.EmailService)
             .toConstantValue(mockEmailService);
-        container
-            .bind<EventBus>(TYPES.EventBus)
-            .toConstantValue(mockEventBus);
+        container.bind<EventBus>(TYPES.EventBus).toConstantValue(mockEventBus);
         container
             .bind<PasswordManagerService>(TYPES.PasswordManagerService)
             .toConstantValue(passwordManager);
@@ -473,7 +473,10 @@ describe('User Controller Integration Tests', () => {
             );
             const mockUser = createMockUser({ password: hashedPassword });
             mockUserRepository.findByEmail.mockResolvedValue(mockUser);
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, lastLoginAt: new Date() });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                lastLoginAt: new Date(),
+            });
 
             const response = await request(app)
                 .post('/users/login')
@@ -697,7 +700,9 @@ describe('User Controller Integration Tests', () => {
 
     describe('POST /users/reset-password', () => {
         it('should return 400 for invalid token', async () => {
-            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(null);
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(
+                null
+            );
 
             const response = await request(app)
                 .post('/users/reset-password')
@@ -719,9 +724,14 @@ describe('User Controller Integration Tests', () => {
                 createdAt: new Date(),
             };
 
-            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(mockResetToken);
+            mockPasswordResetTokenRepository.findByToken.mockResolvedValue(
+                mockResetToken
+            );
             mockUserRepository.findById.mockResolvedValue(mockUser);
-            mockUserRepository.update.mockResolvedValue({ ...mockUser, password: 'new-hashed' });
+            mockUserRepository.update.mockResolvedValue({
+                ...mockUser,
+                password: 'new-hashed',
+            });
 
             const response = await request(app)
                 .post('/users/reset-password')
@@ -734,7 +744,9 @@ describe('User Controller Integration Tests', () => {
             expect(response.body.message).toBe(
                 'Password has been reset successfully'
             );
-            expect(mockPasswordResetTokenRepository.markAsUsed).toHaveBeenCalled();
+            expect(
+                mockPasswordResetTokenRepository.markAsUsed
+            ).toHaveBeenCalled();
         });
 
         it('should return 400 when token or password missing', async () => {

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { injectable } from 'inversify';
-import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import nodemailer from 'nodemailer';
 import { logger } from '../lib/logger';
 
 // ESM-compatible __dirname
@@ -97,8 +97,14 @@ export class EmailServiceImpl implements EmailService {
             from: this.fromAddress,
             to: email,
             subject: 'Password Reset Request',
-            text: renderTemplate(this.getTemplate('password-reset.txt'), variables),
-            html: renderTemplate(this.getTemplate('password-reset.html'), variables),
+            text: renderTemplate(
+                this.getTemplate('password-reset.txt'),
+                variables
+            ),
+            html: renderTemplate(
+                this.getTemplate('password-reset.html'),
+                variables
+            ),
         };
 
         try {
@@ -108,7 +114,10 @@ export class EmailServiceImpl implements EmailService {
                 'Password reset email sent'
             );
         } catch (error) {
-            logger.error({ error, to: email }, 'Failed to send password reset email');
+            logger.error(
+                { error, to: email },
+                'Failed to send password reset email'
+            );
             throw error;
         }
     }

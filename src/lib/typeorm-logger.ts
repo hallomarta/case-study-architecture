@@ -11,7 +11,11 @@ export class PinoTypeOrmLogger implements Logger {
         this.isLoggingEnabled = options?.logging ?? true;
     }
 
-    logQuery(query: string, parameters?: unknown[], _queryRunner?: QueryRunner): void {
+    logQuery(
+        query: string,
+        parameters?: unknown[],
+        _queryRunner?: QueryRunner
+    ): void {
         if (!this.isLoggingEnabled) return;
         // Use debug level to avoid verbose logs; set LOG_LEVEL=debug to see queries
         logger.debug({ query, parameters }, 'SQL Query');

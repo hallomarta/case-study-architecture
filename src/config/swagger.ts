@@ -241,7 +241,8 @@ const options: swaggerJsdoc.Options = {
                         id: {
                             type: 'string',
                             format: 'uuid',
-                            description: 'Unique identifier for the audit log entry',
+                            description:
+                                'Unique identifier for the audit log entry',
                         },
                         eventType: {
                             type: 'string',
@@ -266,7 +267,8 @@ const options: swaggerJsdoc.Options = {
                             type: 'string',
                             nullable: true,
                             description: 'Client user agent',
-                            example: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+                            example:
+                                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
                         },
                         createdAt: {
                             type: 'string',

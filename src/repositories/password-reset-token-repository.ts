@@ -1,6 +1,6 @@
-import { randomBytes, createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { inject, injectable } from 'inversify';
-import { LessThan, type DataSource, type Repository } from 'typeorm';
+import { type DataSource, LessThan, type Repository } from 'typeorm';
 import { PasswordResetToken } from '../entities/password-reset-token';
 import { TYPES } from '../lib/types';
 
@@ -26,10 +26,7 @@ export class PasswordResetTokenRepositoryImpl
      * Returns the plain token (to be sent via email).
      * The hashed token is stored in the database.
      */
-    async create(
-        userId: string,
-        expiresAt: Date
-    ): Promise<{ token: string }> {
+    async create(userId: string, expiresAt: Date): Promise<{ token: string }> {
         // Generate a random token
         const plainToken = randomBytes(32).toString('hex');
 
@@ -79,10 +76,7 @@ export class PasswordResetTokenRepositoryImpl
     async markAsUsed(token: string): Promise<void> {
         const hashedToken = this.hashToken(token);
 
-        await this.repository.update(
-            { token: hashedToken },
-            { used: true }
-        );
+        await this.repository.update({ token: hashedToken }, { used: true });
     }
 
     /**

@@ -95,7 +95,10 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        const user = await this.userService.register(result.data, getRequestContext(req));
+        const user = await this.userService.register(
+            result.data,
+            getRequestContext(req)
+        );
         return res.status(201).json(user);
     }
 
@@ -148,7 +151,10 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        const authResult = await this.userService.authenticate(result.data, getRequestContext(req));
+        const authResult = await this.userService.authenticate(
+            result.data,
+            getRequestContext(req)
+        );
         return res.status(200).json(authResult);
     }
 
@@ -237,7 +243,10 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        await this.userService.logout(result.data.refreshToken, getRequestContext(req));
+        await this.userService.logout(
+            result.data.refreshToken,
+            getRequestContext(req)
+        );
         return res.status(200).json({ message: 'Logged out successfully' });
     }
 
@@ -432,7 +441,10 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        await this.userService.requestPasswordReset(result.data.email, getRequestContext(req));
+        await this.userService.requestPasswordReset(
+            result.data.email,
+            getRequestContext(req)
+        );
 
         // Always return success to prevent email enumeration
         return res.status(200).json({
@@ -484,7 +496,10 @@ export class UserController {
             throw new ValidationError(result.error);
         }
 
-        await this.userService.resetPassword(result.data, getRequestContext(req));
+        await this.userService.resetPassword(
+            result.data,
+            getRequestContext(req)
+        );
         return res.status(200).json({
             message: 'Password has been reset successfully',
         });

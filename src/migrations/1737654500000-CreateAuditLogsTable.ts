@@ -43,10 +43,14 @@ export class CreateAuditLogsTable1737654500000 implements MigrationInterface {
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_audit_logs_createdAt"`);
+        await queryRunner.query(
+            `DROP INDEX IF EXISTS "IDX_audit_logs_createdAt"`
+        );
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_audit_logs_email"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_audit_logs_userId"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_audit_logs_eventType"`);
+        await queryRunner.query(
+            `DROP INDEX IF EXISTS "IDX_audit_logs_eventType"`
+        );
         await queryRunner.query(`DROP TABLE IF EXISTS "audit_logs"`);
     }
 }
