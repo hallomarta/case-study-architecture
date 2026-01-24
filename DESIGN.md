@@ -6,7 +6,7 @@ This document outlines the architectural decisions, security measures, and imple
 
 ```
 src/
-├── config/          # Application configuration (Swagger)
+├── config/          # Application configuration (env validation, Swagger)
 ├── controllers/     # HTTP request handlers with OpenAPI docs
 ├── entities/        # TypeORM entities (User, RefreshToken, AuditLog)
 ├── events/          # Event handlers (audit logging)
@@ -15,7 +15,8 @@ src/
 ├── migrations/      # TypeORM database migrations
 ├── repositories/    # Data access layer
 ├── schemas/         # Zod validation schemas
-└── services/        # Business logic layer (includes EventBus)
+├── services/        # Business logic layer (includes EventBus)
+└── templates/       # Email templates (HTML and plain text)
 ```
 
 ### System Architecture Diagram
@@ -158,8 +159,9 @@ src/
 1. **Clean Architecture** - Clear separation between controllers, services, and repositories
 2. **Dependency Injection** - Inversify container for loose coupling and testability
 3. **Single Responsibility** - Each class/module has one clear purpose
-4. **Repository Pattern** - Data access abstracted behind interfaces
+4. **Repository Pattern** - Data access abstracted behind interfaces, using TypeORM's `merge()` for dynamic updates
 5. **Event-Driven Architecture** - Decoupled audit logging via EventBus pub/sub
+6. **Fail-Fast Configuration** - Environment validated at startup, not at runtime
 
 ## Tooling & Configuration Updates
 
@@ -180,11 +182,14 @@ Updated `tsconfig.json` for modern Node.js compatibility:
     "target": "ES2024",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2024"]
+    "lib": ["ES2024"],
+    "downlevelIteration": true
 }
 ```
 
-**Rationale**: The `Bundler` module resolution is recommended for modern TypeScript projects with bundlers or modern Node.js, providing better compatibility with ESM/CJS interop.
+**Rationale**: 
+- The `Bundler` module resolution is recommended for modern TypeScript projects with bundlers or modern Node.js, providing better compatibility with ESM/CJS interop.
+- `downlevelIteration` enables iteration over `Set`, `Map`, and other iterables, ensuring IDE TypeScript language servers correctly recognize iterable support.
 
 ### Biome (Replacing ESLint + Prettier)
 
@@ -209,6 +214,70 @@ Upgraded from `inversify-express-utils` to the newer `@inversifyjs/http-core` an
 - Cleaner decorator API
 - Improved middleware handling
 
+### Centralized Configuration with Zod
+
+All environment variables are validated at startup using a centralized Zod schema in `src/config/env.ts`.
+
+**Features**:
+
+- **Fail-fast validation**: App won't start if required env vars are missing or invalid
+- **Type safety**: `env.PORT` is `number`, not `string | undefined`
+- **Automatic coercion**: String env vars converted to appropriate types
+- **Default values**: Sensible defaults for development
+- **Production guards**: Prevents deploying with default secrets
+
+```typescript
+// Usage - typed access to config
+import { env, isProduction } from './config';
+
+const port = env.PORT;           // number
+const secret = env.JWT_SECRET;   // string (min 32 chars enforced)
+```
+
+**Validated Environment Variables**:
+
+| Variable | Type | Required | Default | Description |
+|----------|------|----------|---------|-------------|
+| `NODE_ENV` | enum | No | `development` | `development`, `production`, `test` |
+| `PORT` | number | No | `9000` | Server port |
+| `DATABASE_HOST` | string | No | `localhost` | PostgreSQL host |
+| `DATABASE_PORT` | number | No | `5432` | PostgreSQL port |
+| `DATABASE_NAME` | string | No | `case_study_db` | Database name |
+| `DATABASE_USER` | string | No | `postgres` | Database user |
+| `DATABASE_PASSWORD` | string | No | `your_password` | Database password |
+| `JWT_SECRET` | string | **Yes** | - | Min 32 chars for security |
+| `JWT_EXPIRES_IN` | number | No | `3600` | Access token TTL (seconds) |
+| `JWT_REFRESH_EXPIRES_IN` | number | No | `604800` | Refresh token TTL (seconds) |
+| `CORS_ORIGIN` | string | No | `*` | Allowed CORS origin |
+| `SMTP_HOST` | string | No | `localhost` | SMTP server host |
+| `SMTP_PORT` | number | No | `1025` | SMTP server port |
+| `SMTP_FROM` | string | No | `noreply@example.com` | Sender email |
+| `APP_URL` | string | No | `http://localhost:9000` | App URL for email links |
+| `RATE_LIMIT_WINDOW_MS` | number | No | `900000` | Rate limit window (15 min) |
+| `RATE_LIMIT_MAX_REQUESTS` | number | No | `5` | Max requests per window |
+| `LOG_LEVEL` | enum | No | `info` | Pino log level |
+
+### External Email Templates
+
+Email templates are externalized to `src/templates/emails/` for maintainability:
+
+```
+src/templates/emails/
+├── password-reset.html    # HTML email template
+└── password-reset.txt     # Plain text fallback
+```
+
+Templates use `{{variable}}` placeholders that are replaced at runtime:
+
+```html
+<a href="{{resetUrl}}">Reset Password</a>
+```
+
+**Benefits**:
+- Templates can be edited without touching code
+- HTML and plain text versions for email clients
+- Templates are cached at startup for performance
+
 ## Security Implementation
 
 ### Password Hashing
@@ -228,9 +297,10 @@ return `${hash.toString('hex')}.${salt}`;
 ### JWT Authentication
 
 - **Access Token**: Short-lived (1 hour default), contains minimal claims
-- **Refresh Token**: Long-lived (7 days), stored in database, single-use
+- **Refresh Token**: Long-lived (7 days), stored hashed in database, single-use
 - **Token Rotation**: Old refresh tokens are revoked on use
 - **Claims**: Only `userId` and `email` (no sensitive data)
+- **Secret**: Minimum 32 characters enforced at startup via Zod validation
 
 ### Security Headers & Protection
 
@@ -283,10 +353,11 @@ if (err instanceof ValidationError) {
 
 ### 3. Refresh Token Strategy
 
-**Choice**: Database-stored refresh tokens with rotation.
+**Choice**: Database-stored refresh tokens with rotation, hashed before storage.
 
 **Rationale**:
 
+- Tokens are hashed (SHA-256) before storage - leaked database doesn't expose usable tokens
 - Tokens can be revoked (logout, security breach)
 - Single-use prevents token replay attacks
 - Support for "logout from all devices"
