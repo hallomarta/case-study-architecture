@@ -12,4 +12,8 @@ export const TYPES = {
     RefreshTokenRepository: Symbol.for('RefreshTokenRepository'),
     PasswordResetTokenRepository: Symbol.for('PasswordResetTokenRepository'),
     AuditLogRepository: Symbol.for('AuditLogRepository'),
+
+    // Middleware
+    AuthMiddleware: Symbol.for('AuthMiddleware'),
+    AuthRateLimiter: Symbol.for('AuthRateLimiter'),
 };

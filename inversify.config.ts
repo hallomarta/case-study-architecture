@@ -3,7 +3,11 @@ import { Container } from 'inversify';
 import { HealthCheckController } from './src/lib/base-controller';
 import { UserController } from './src/controllers/user-controller';
 import { AuditEventHandler } from './src/events/handlers/audit-handler';
-import { GlobalErrorFilter } from './src/middleware/global-error-filter';
+import {
+    AuthMiddleware,
+    AuthRateLimiter,
+    GlobalErrorFilter,
+} from './src/middleware';
 
 import {
     EmailService,
@@ -65,6 +69,10 @@ diContainer.bind(AuditEventHandler).toSelf().inSingletonScope();
 
 // bind error filter for global error handling
 diContainer.bind(GlobalErrorFilter).toSelf().inSingletonScope();
+
+// bind middleware
+diContainer.bind(TYPES.AuthMiddleware).to(AuthMiddleware).inSingletonScope();
+diContainer.bind(TYPES.AuthRateLimiter).to(AuthRateLimiter).inSingletonScope();
 
 // Re-export GlobalErrorFilter for use in index.ts
 export { GlobalErrorFilter };

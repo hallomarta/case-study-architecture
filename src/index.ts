@@ -1,7 +1,6 @@
 import { InversifyExpressHttpAdapter } from '@inversifyjs/http-express';
 import cors from 'cors';
 import express from 'express';
-import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import 'reflect-metadata';
 import swaggerUi from 'swagger-ui-express';
@@ -12,7 +11,7 @@ import {
 } from '../inversify.config';
 import { env, swaggerSpec } from './config';
 import { logger, TYPES } from './lib/index';
-import { authMiddleware, errorHandler, notFoundHandler } from './middleware';
+import { errorHandler, notFoundHandler } from './middleware';
 import { getDataSource } from './typeormconfig';
 
 (async () => {
@@ -65,24 +64,8 @@ import { getDataSource } from './typeormconfig';
             res.send(swaggerSpec);
         });
 
-        // Rate limiting for auth endpoints
-        const authLimiter = rateLimit({
-            windowMs: env.RATE_LIMIT_WINDOW_MS,
-            max: env.RATE_LIMIT_MAX_REQUESTS,
-            message: { error: 'Too many attempts, try again later' },
-            skip: () => env.RATE_LIMIT_MAX_REQUESTS === 0, // disable if max is 0
-        });
-
-        server.use('/v1/users/login', authLimiter);
-        server.use('/v1/users/register', authLimiter);
-        server.use('/v1/users/forgot-password', authLimiter);
-        server.use('/v1/users/reset-password', authLimiter);
-
-        // Apply auth middleware to protected routes
-        server.use('/v1/users/profile', authMiddleware);
-        server.use('/v1/users/logout-all', authMiddleware);
-        server.use('/v1/users/change-password', authMiddleware);
-        server.use('/v1/users/audit-logs', authMiddleware);
+        // Route-level middleware (auth, rate limiting) is applied via
+        // @ApplyMiddleware decorators in controllers - no need to register here
 
         server.use('/v1', app);
 

@@ -1,4 +1,5 @@
 import {
+    ApplyMiddleware,
     Body,
     Controller,
     Get,
@@ -84,6 +85,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthRateLimiter)
     @Post('/register')
     async register(
         @Req() req: Request,
@@ -140,6 +142,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthRateLimiter)
     @Post('/login')
     async login(
         @Req() req: Request,
@@ -273,6 +276,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthMiddleware)
     @Post('/logout-all')
     async logoutAll(
         @Req() req: Request,
@@ -319,6 +323,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthMiddleware)
     @Get('/profile')
     async getProfile(
         @Req() req: Request,
@@ -375,6 +380,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthMiddleware)
     @Put('/profile')
     async updateProfile(
         @Req() req: Request,
@@ -430,6 +436,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthRateLimiter)
     @Post('/forgot-password')
     async forgotPassword(
         @Req() req: Request,
@@ -485,6 +492,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthRateLimiter)
     @Post('/reset-password')
     async resetPassword(
         @Req() req: Request,
@@ -540,6 +548,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthMiddleware)
     @Put('/change-password')
     async changePassword(
         @Req() req: Request,
@@ -598,6 +607,7 @@ export class UserController {
      *             schema:
      *               $ref: '#/components/schemas/Error'
      */
+    @ApplyMiddleware(TYPES.AuthMiddleware)
     @Get('/audit-logs')
     async getAuditLogs(
         @Req() req: Request,
