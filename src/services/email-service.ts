@@ -1,10 +1,45 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { injectable } from 'inversify';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { logger } from '../lib/logger';
 
+// ESM-compatible __dirname
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
 export interface EmailService {
     sendPasswordResetEmail(email: string, token: string): Promise<void>;
+}
+
+/**
+ * Renders a template by replacing {{variable}} placeholders with values.
+ */
+function renderTemplate(
+    template: string,
+    variables: Record<string, string>
+): string {
+    return Object.entries(variables).reduce(
+        (result, [key, value]) =>
+            result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value),
+        template
+    );
+}
+
+/**
+ * Loads an email template from the templates/emails directory.
+ */
+function loadTemplate(templateName: string, format: 'html' | 'txt'): string {
+    const templatePath = join(
+        __dirname,
+        '..',
+        'templates',
+        'emails',
+        `${templateName}.${format}`
+    );
+    return readFileSync(templatePath, 'utf-8');
 }
 
 @injectable()
@@ -12,6 +47,9 @@ export class EmailServiceImpl implements EmailService {
     private transporter: Transporter;
     private readonly fromAddress: string;
     private readonly appUrl: string;
+
+    // Cache templates to avoid reading files on every email
+    private readonly templates: Map<string, string> = new Map();
 
     constructor() {
         this.fromAddress = process.env.SMTP_FROM || 'noreply@example.com';
@@ -22,59 +60,45 @@ export class EmailServiceImpl implements EmailService {
             port: parseInt(process.env.SMTP_PORT || '1025', 10),
             secure: false, // Mailhog doesn't use TLS
         });
+
+        // Pre-load templates
+        this.loadTemplates();
+    }
+
+    private loadTemplates(): void {
+        try {
+            this.templates.set(
+                'password-reset.html',
+                loadTemplate('password-reset', 'html')
+            );
+            this.templates.set(
+                'password-reset.txt',
+                loadTemplate('password-reset', 'txt')
+            );
+            logger.debug('Email templates loaded');
+        } catch (error) {
+            logger.error({ error }, 'Failed to load email templates');
+        }
+    }
+
+    private getTemplate(name: string): string {
+        const template = this.templates.get(name);
+        if (!template) {
+            throw new Error(`Template not found: ${name}`);
+        }
+        return template;
     }
 
     async sendPasswordResetEmail(email: string, token: string): Promise<void> {
         const resetUrl = `${this.appUrl}/reset-password?token=${token}`;
+        const variables = { resetUrl };
 
         const mailOptions = {
             from: this.fromAddress,
             to: email,
             subject: 'Password Reset Request',
-            text: `
-You have requested to reset your password.
-
-Click the following link to reset your password:
-${resetUrl}
-
-This link will expire in 1 hour.
-
-If you did not request this, please ignore this email.
-            `.trim(),
-            html: `
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Password Reset</title>
-</head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-    <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-        <h2 style="color: #2563eb;">Password Reset Request</h2>
-        <p>You have requested to reset your password.</p>
-        <p>Click the button below to reset your password:</p>
-        <p style="text-align: center; margin: 30px 0;">
-            <a href="${resetUrl}" 
-               style="background-color: #2563eb; color: white; padding: 12px 24px; 
-                      text-decoration: none; border-radius: 4px; display: inline-block;">
-                Reset Password
-            </a>
-        </p>
-        <p style="color: #666; font-size: 14px;">
-            Or copy and paste this link into your browser:<br>
-            <a href="${resetUrl}" style="color: #2563eb;">${resetUrl}</a>
-        </p>
-        <p style="color: #666; font-size: 14px;">
-            This link will expire in 1 hour.
-        </p>
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-        <p style="color: #999; font-size: 12px;">
-            If you did not request this password reset, please ignore this email.
-        </p>
-    </div>
-</body>
-</html>
-            `.trim(),
+            text: renderTemplate(this.getTemplate('password-reset.txt'), variables),
+            html: renderTemplate(this.getTemplate('password-reset.html'), variables),
         };
 
         try {
