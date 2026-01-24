@@ -36,11 +36,11 @@ src/
 ┌─────────────────────────────────────────────────────────────────────────────────────────┐
 │                                EXPRESS SERVER (index.ts)                                │
 │  ┌─────────────────────────────────────────────────────────────────────────────────┐   │
-│  │                              MIDDLEWARE STACK                                    │   │
-│  │  ┌─────────┐  ┌──────┐  ┌───────────┐  ┌──────────────┐  ┌───────────────────┐  │   │
-│  │  │ Helmet  │→ │ CORS │→ │ RateLimit │→ │ AuthMiddleware│→ │ GlobalErrorFilter │  │   │
-│  │  │(security)│  │      │  │ (5/15min) │  │ (JWT verify) │  │ (catch all errs) │  │   │
-│  │  └─────────┘  └──────┘  └───────────┘  └──────────────┘  └───────────────────┘  │   │
+│  │                         GLOBAL MIDDLEWARE (index.ts)                            │   │
+│  │  ┌─────────┐  ┌──────┐  ┌───────────────────┐                                   │   │
+│  │  │ Helmet  │→ │ CORS │→ │ GlobalErrorFilter │                                   │   │
+│  │  │(security)│  │      │  │ (catch all errs)  │                                   │   │
+│  │  └─────────┘  └──────┘  └───────────────────┘                                   │   │
 │  └─────────────────────────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────┬───────────────────────────────────────────────┘
                                           │
@@ -52,13 +52,11 @@ src/
 │  │                              CONTROLLERS                                           │ │
 │  │  ┌─────────────────────┐        ┌────────────────────────────────────────────────┐ │ │
 │  │  │ HealthCheckController│        │              UserController                    │ │ │
-│  │  │  GET /health-check  │        │  POST /register    POST /login                 │ │ │
-│  │  └─────────────────────┘        │  POST /refresh     POST /logout                │ │ │
-│  │                                 │  GET  /profile     PUT  /profile               │ │ │
-│  │                                 │  POST /forgot-password                         │ │ │
-│  │                                 │  POST /reset-password                          │ │ │
-│  │                                 │  PUT  /change-password                         │ │ │
-│  │                                 │  GET  /audit-logs                              │ │ │
+│  │  │  GET /health-check  │        │  @AuthRateLimiter: register, login,            │ │ │
+│  │  └─────────────────────┘        │                    forgot-password, reset-pwd  │ │ │
+│  │                                 │  @AuthMiddleware:  profile, change-password,   │ │ │
+│  │                                 │                    logout-all, audit-logs      │ │ │
+│  │                                 │  Public:           refresh                     │ │ │
 │  │                                 └────────────────────────────────────────────────┘ │ │
 │  └────────────────────────────────────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────┬───────────────────────────────────────────────┘
@@ -141,8 +139,9 @@ src/
 
 ```
 1. Client POST /v1/users/login → Express Server
-2. Helmet/CORS/RateLimit middleware execute
+2. Helmet/CORS middleware execute (global)
 3. Inversify routes to UserController.login()
+4. @ApplyMiddleware(AuthRateLimiter) executes first
 4. Controller validates request with Zod schema
 5. Controller calls UserService.login()
 6. UserService calls UserRepository.findByEmail()
@@ -213,6 +212,44 @@ Upgraded from `inversify-express-utils` to the newer `@inversifyjs/http-core` an
 - Better TypeScript support
 - Cleaner decorator API
 - Improved middleware handling
+
+### Route-Level Middleware with Decorators
+
+Middleware is applied at the route level using `@ApplyMiddleware` decorators instead of registering per-route in `index.ts`. This approach is self-documenting and reduces boilerplate.
+
+**Available Middleware**:
+
+| Symbol | Class | Purpose |
+|--------|-------|---------|
+| `TYPES.AuthMiddleware` | `AuthMiddleware` | JWT verification for protected routes |
+| `TYPES.AuthRateLimiter` | `AuthRateLimiter` | Rate limiting (5 req/15 min) for auth endpoints |
+
+**Usage**:
+
+```typescript
+import { ApplyMiddleware, Controller, Get, Post } from '@inversifyjs/http-core';
+import { TYPES } from '../lib/types';
+
+@Controller('/v1/users')
+export class UserController {
+    // Rate-limited endpoint (brute force protection)
+    @ApplyMiddleware(TYPES.AuthRateLimiter)
+    @Post('/login')
+    async login() { ... }
+
+    // Protected endpoint (requires valid JWT)
+    @ApplyMiddleware(TYPES.AuthMiddleware)
+    @Get('/profile')
+    async getProfile() { ... }
+}
+```
+
+**Benefits**:
+
+- Middleware declared where it's used (self-documenting)
+- New routes just need the decorator - no changes to `index.ts`
+- Type-safe via DI container symbols
+- Testable in isolation
 
 ### Centralized Configuration with Zod
 
