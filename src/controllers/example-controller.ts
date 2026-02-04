@@ -1,38 +1,29 @@
-// import { Request, Response } from 'express';
-// import { inject } from 'inversify';
-// import {
-//     controller,
-//     httpGet,
-//     httpPost,
-//     request,
-//     response,
-// } from 'inversify-express-utils';
-// import { ExampleService } from 'services/example-service';
+// controllers/hello-controller.ts
+import {Request, Response} from "express";
+import {inject} from "inversify";
+import {
+    controller,
+    httpGet,
+    request,
+    response,
+} from "inversify-express-utils";
 
-// import { BaseController, TYPES } from '../lib';
+import {BaseController} from "../lib/base-controller";
+import {TYPES} from "../lib/types";
+import {HelloService} from "../services/hello-service";
 
-// @controller('/example')
-// export class ExampleController extends BaseController {
-//     constructor(
-//         @inject(TYPES.ExampleService) private exampleService: ExampleService
-//     ) {
-//         super();
-//     }
 
-//     @httpGet('/test')
-//     async test() {
-//         return await this.exampleService.test();
-//     }
+@controller("/hello")
+export class HelloController extends BaseController {
+    constructor(
+        @inject(TYPES.HelloService) private helloService: HelloService,
+    ) {
+        super();
+    }
 
-//     @httpPost('/publish-event')
-//     async publishEvent(@request() req: Request, @response() res: Response) {
-//         try {
-//             await this.exampleService.publishEventTest(req.body.message);
-//             res.status(200).json({
-//                 message: 'Successfully published message to eventbus',
-//             });
-//         } catch (error: any) {
-//             res.status(400).json({ error: error.message });
-//         }
-//     }
-// }
+    @httpGet("/")
+    async hello(@request() req: Request, @response() res: Response) {
+        const message = this.helloService.sayHello();
+        return res.status(200).json({message});
+    }
+}

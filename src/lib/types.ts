@@ -1,3 +1,7 @@
+export const TYPES = {
+    HelloService: Symbol.for('HelloService'),
+};
+
 // export const TYPES = {
 //     DB: Symbol.for('DB'),
 //     producer: Symbol.for('producer'),
