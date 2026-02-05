@@ -1,32 +1,26 @@
-import { Container } from 'inversify';
+import "reflect-metadata";
+import { Container } from "inversify";
+// import { DataSource } from 'typeorm';
+import { UserRepository } from "./src/repositories/user-repository";
+import { TYPES } from "./src/lib/types";
+import {
+    HelloService,
+    PasswordManagerService,
+    UserService,
+} from "./src/services";
 
-import './src/lib/base-controller';
-import './src/controllers';
-import { HelloService } from './src/services/hello-service';
-import { TYPES } from './src/lib/types';
+export const diContainer = new Container({ defaultScope: "Singleton" });
 
+// TODO:  In production, we should bind a real DataSource here.
+/*
+const productionDataSource = createProductionDataSource();
+await productionDataSource.initialize();
+diContainer.bind<DataSource>(TYPES.DataSource).toConstantValue(productionDataSource);
+*/
 
-// import {
-//     ExampleService,
-//     ExampleServiceImpl,
-//     UserService,
-//     UserServiceImpl,
-//     PasswordManagerService,
-//     PasswordManagerServiceImpl,
-// } from './src/services';
-// import { UserRepository, UserRepositoryImpl } from './src/repositories';
-
-// import { TYPES } from './src/lib';
-
-export const diContainer = new Container();
-diContainer.bind(TYPES.HelloService).to(HelloService);
-
-// // bind services
-// diContainer.bind<ExampleService>(TYPES.ExampleService).to(ExampleServiceImpl);
-// diContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
-// diContainer
-//     .bind<PasswordManagerService>(TYPES.PasswordManagerService)
-//     .to(PasswordManagerServiceImpl);
-
-// // bind repositories
-// diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepository);
+diContainer.bind<UserService>(TYPES.UserService).to(UserService);
+diContainer.bind<HelloService>(TYPES.HelloService).to(HelloService);
+diContainer
+    .bind<PasswordManagerService>(TYPES.PasswordManagerService)
+    .to(PasswordManagerService);

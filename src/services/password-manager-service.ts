@@ -1,25 +1,20 @@
-// import { scrypt, randomBytes } from 'crypto';
-// import { injectable } from 'inversify';
-// import { promisify } from 'util';
+import { injectable } from "inversify";
+import * as bcrypt from "bcrypt";
 
-// export interface PasswordManagerService {
-//     toHash(password: string): Promise<string>;
-//     compare(storedPassword: string, suppliedPassword: string): Promise<boolean>;
-// }
+@injectable()
+export class PasswordManagerService {
+    private readonly saltRounds = 10;
 
-// const scryptAsync = promisify(scrypt);
+    async toHash(password: string): Promise<string> {
+        const normalizedPassword = password.trim();
+        const salt = await bcrypt.genSalt(this.saltRounds); // random salt
+        return bcrypt.hash(normalizedPassword, salt);
+    }
 
-// /**
-//  * A utility class to hash user password before storing in DB
-//  * and compares user supplied passowrd with the stored hash
-//  */
-// @injectable()
-// export class PasswordManagerServiceImpl implements PasswordManagerService {
-//     async toHash(password: string) {
-//         // HANDLE HASHING HERE
-//     }
-
-//     async compare(storedPassword: string, suppliedPassword: string) {
-//         // HANDLE COMPARISON HERE
-//     }
-// }
+    async compare(
+        storedPassword: string,
+        suppliedPassword: string
+    ): Promise<boolean> {
+        return bcrypt.compare(suppliedPassword, storedPassword);
+    }
+}
