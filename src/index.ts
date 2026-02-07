@@ -4,9 +4,19 @@ import dotenv from 'dotenv';
 // Load environment variables BEFORE anything else (12-factor app)
 dotenv.config();
 
+// Validate required environment variables early
+const REQUIRED_ENV = ['JWT_SECRET', 'DATABASE_HOST', 'DATABASE_NAME'];
+for (const key of REQUIRED_ENV) {
+    if (!process.env[key]) {
+        console.error(`FATAL: Missing required environment variable ${key}`);
+        process.exit(1);
+    }
+}
+
 import { json } from 'body-parser';
 import express from 'express';
 import path from 'path';
+import helmet from 'helmet';
 import { InversifyExpressServer } from 'inversify-express-utils';
 import swaggerUi from 'swagger-ui-express';
 import rateLimit from 'express-rate-limit';
@@ -15,6 +25,8 @@ import { getDataSource } from './typeormconfig';
 import { diContainer } from '../inversify.config';
 import { TYPES } from './lib';
 import { swaggerDocument } from './swagger';
+
+const isDev = process.env.NODE_ENV !== 'production';
 
 (async () => {
     try {
@@ -30,7 +42,11 @@ import { swaggerDocument } from './swagger';
         });
 
         app.setConfig(expressApp => {
-            expressApp.use(json());
+            // Security headers
+            expressApp.use(helmet());
+
+            // Body parser with size limit (HIGH-06)
+            expressApp.use(json({ limit: '10kb' }));
 
             // Rate limiting for login endpoint
             const loginLimiter = rateLimit({
@@ -44,22 +60,46 @@ import { swaggerDocument } from './swagger';
             });
             expressApp.use('/api/users/login', loginLimiter);
 
-            // Swagger / OpenAPI documentation
-            expressApp.use(
-                '/api/docs',
-                swaggerUi.serve,
-                swaggerUi.setup(swaggerDocument),
-            );
+            // Rate limiting for register endpoint (HIGH-03)
+            const registerLimiter = rateLimit({
+                windowMs: 60 * 60 * 1000, // 1 hour
+                max: 20, // max 20 registrations per IP per hour
+                message: {
+                    error: 'Too many registration attempts, please try again later',
+                },
+                standardHeaders: true,
+                legacyHeaders: false,
+            });
+            expressApp.use('/api/users/register', registerLimiter);
 
-            // Serve Test UI as static files
-            expressApp.use(
-                '/test-ui',
-                express.static(path.join(__dirname, '../../test-ui')),
-            );
+            // Swagger / OpenAPI documentation (only in dev)
+            if (isDev) {
+                expressApp.use(
+                    '/api/docs',
+                    swaggerUi.serve,
+                    swaggerUi.setup(swaggerDocument),
+                );
 
-            // CORS for local development
+                // Serve Test UI as static files (only in dev)
+                expressApp.use(
+                    '/test-ui',
+                    express.static(path.join(__dirname, '../../test-ui')),
+                );
+            }
+
+            // CORS — configurable origins (HIGH-01)
+            const allowedOrigins = process.env.CORS_ORIGINS
+                ? process.env.CORS_ORIGINS.split(',')
+                : (isDev ? ['http://localhost:9002'] : []);
+
             expressApp.use((_req, res, next) => {
-                res.header('Access-Control-Allow-Origin', '*');
+                const origin = _req.headers.origin;
+                if (origin && allowedOrigins.includes(origin)) {
+                    res.header('Access-Control-Allow-Origin', origin);
+                } else if (isDev && !origin) {
+                    // Allow same-origin requests in dev (no Origin header)
+                    res.header('Access-Control-Allow-Origin', '*');
+                }
                 res.header(
                     'Access-Control-Allow-Headers',
                     'Origin, X-Requested-With, Content-Type, Accept, Authorization',
@@ -80,12 +120,14 @@ import { swaggerDocument } from './swagger';
 
         server.listen(PORT, () => {
             console.log(`Server listening on port ${PORT}`);
-            console.log(
-                `API docs available at http://localhost:${PORT}/api/docs`,
-            );
-            console.log(
-                `Test UI available at http://localhost:${PORT}/test-ui`,
-            );
+            if (isDev) {
+                console.log(
+                    `API docs available at http://localhost:${PORT}/api/docs`,
+                );
+                console.log(
+                    `Test UI available at http://localhost:${PORT}/test-ui`,
+                );
+            }
         });
     } catch (err) {
         console.error('Failed to start server:', err);

@@ -50,7 +50,7 @@ test.describe.serial('User Authentication Service - Smoke Tests', () => {
         });
         expect(response.status()).toBe(409);
         const body = await response.json();
-        expect(body.error).toContain('already exists');
+        expect(body.error).toContain('Registration failed');
     });
 
     test('4 - Registration with weak password is rejected', async ({

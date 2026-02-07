@@ -37,10 +37,15 @@ export class UserController extends BaseController {
             });
             return res.status(201).json(user);
         } catch (error: any) {
+            // Generic message to prevent email enumeration (HIGH-04)
             if (error.message.includes('already exists')) {
-                return res.status(409).json({ error: error.message });
+                return res.status(409).json({ error: 'Registration failed' });
             }
-            return res.status(400).json({ error: error.message });
+            // Only expose validation errors, not internal details (MED-04)
+            if (error.message.includes('must') || error.message.includes('Invalid')) {
+                return res.status(400).json({ error: error.message });
+            }
+            return res.status(400).json({ error: 'Invalid registration data' });
         }
     }
 
@@ -60,7 +65,8 @@ export class UserController extends BaseController {
             const result = await this.userService.authenticate(email, password);
             return res.status(200).json(result);
         } catch (error: any) {
-            return res.status(401).json({ error: error.message });
+            // Always return generic message to prevent user enumeration
+            return res.status(401).json({ error: 'Invalid credentials' });
         }
     }
 
@@ -74,7 +80,7 @@ export class UserController extends BaseController {
             const profile = await this.userService.getProfile(req.userId!);
             return res.status(200).json(profile);
         } catch (error: any) {
-            return res.status(404).json({ error: error.message });
+            return res.status(404).json({ error: 'Profile not found' });
         }
     }
 
@@ -92,7 +98,10 @@ export class UserController extends BaseController {
             });
             return res.status(200).json(updated);
         } catch (error: any) {
-            return res.status(400).json({ error: error.message });
+            if (error.message.includes('must') || error.message.includes('cannot')) {
+                return res.status(400).json({ error: error.message });
+            }
+            return res.status(400).json({ error: 'Update failed' });
         }
     }
 }

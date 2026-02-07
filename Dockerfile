@@ -1,23 +1,29 @@
 # syntax=docker/dockerfile:1
 
 # --- Build stage ---
-FROM node:18-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json yarn.lock* ./
-RUN yarn install --frozen-lockfile || yarn install
+COPY package.json package-lock.json* ./
+RUN npm ci
 
 COPY . .
-RUN yarn build
+RUN npm run build
 
 # --- Production stage ---
-FROM node:18-alpine AS final
+FROM node:22-alpine AS final
 WORKDIR /app
 
-COPY package.json yarn.lock* ./
-RUN yarn install --production --frozen-lockfile || yarn install --production
+# Create non-root user (HIGH-07)
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY package.json package-lock.json* ./
+RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
+
+# Switch to non-root user
+USER appuser
 
 EXPOSE 9000
 

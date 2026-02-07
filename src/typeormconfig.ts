@@ -14,7 +14,7 @@ export const getDataSource = (): DataSource => {
         username: process.env.DATABASE_USER || 'postgres',
         password: process.env.DATABASE_PASSWORD || 'postgres',
         entities: [User],
-        synchronize: true, // Auto-create tables in development
+        synchronize: process.env.NODE_ENV !== 'production',
         logging: process.env.NODE_ENV !== 'production',
     });
 };

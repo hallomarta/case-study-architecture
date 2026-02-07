@@ -59,6 +59,9 @@ export class UserServiceImpl implements UserService {
             throw new Error(messages);
         }
 
+        // Normalize email (MED-02)
+        userData.email = userData.email.toLowerCase().trim();
+
         // Check if user already exists
         const existingUser = await this.userRepository.findByEmail(
             userData.email,
@@ -87,6 +90,8 @@ export class UserServiceImpl implements UserService {
     }
 
     async authenticate(email: string, password: string) {
+        // Normalize email
+        email = email.toLowerCase().trim();
         const user = await this.userRepository.findByEmail(email);
         if (!user) {
             throw new Error('Invalid credentials');
@@ -100,10 +105,22 @@ export class UserServiceImpl implements UserService {
             throw new Error('Invalid credentials');
         }
 
-        const jwtSecret = process.env.JWT_SECRET || 'default-secret';
-        const expiresIn = process.env.JWT_EXPIRES_IN || '24h';
+        const jwtSecret = process.env.JWT_SECRET;
+        if (!jwtSecret) {
+            throw new Error('JWT_SECRET environment variable is not set');
+        }
 
-        const signOptions: SignOptions = { expiresIn: expiresIn as any };
+        const allowedExpirations = ['1h', '2h', '8h', '12h', '24h'];
+        const expiresIn = allowedExpirations.includes(process.env.JWT_EXPIRES_IN || '')
+            ? process.env.JWT_EXPIRES_IN!
+            : '24h';
+
+        const signOptions: SignOptions = {
+            expiresIn: expiresIn as any,
+            algorithm: 'HS256',
+            issuer: 'case-study-auth',
+            audience: 'case-study-api',
+        };
         const token = jwt.sign(
             { userId: user.id, email: user.email },
             jwtSecret,
