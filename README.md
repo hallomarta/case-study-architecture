@@ -1,234 +1,237 @@
-# 🚀 Senior Full Stack Engineer Case Study
+# User Authentication Service
 
-## User Authentication Service
-
-Welcome to the marta Senior Full Stack Engineer technical case study. This repository contains a boilerplate microservice architecture that you will use to implement a **User Authentication Service**.
+A fully functional user authentication microservice built with **Express.js**, **TypeORM**, **Inversify (DI)**, and **PostgreSQL**. Implements user registration, JWT-based authentication, and profile management following **12-factor app** principles.
 
 ---
 
-## 📋 Overview
+## Features
 
-Your task is to build a fully functional user authentication service using the provided boilerplate. The service should handle user registration, authentication, and basic user management operations.
-
-### Time Expectation
-- **Estimated time:** 3-4 hours
-- Focus on code quality over feature completeness
-
----
-
-## 🎯 Requirements
-
-### Core Features
-
-#### 1. User Registration
-- Create an endpoint to register new users
-- Required fields: `email`, `password`, `firstName`, `lastName`
-- Email must be unique and validated
-- Password must meet security requirements (minimum 8 characters, at least one uppercase, one lowercase, and one number)
-
-#### 2. User Authentication
-- Implement a login endpoint that accepts `email` and `password`
-- Return a JWT token upon successful authentication
-- Implement proper error handling for invalid credentials
-
-#### 3. User Profile
-- Create an endpoint to retrieve the authenticated user's profile
-- Create an endpoint to update the user's profile (firstName, lastName)
-- Endpoints should be protected and require valid JWT token
-
-#### 4. Password Management
-- Implement the `PasswordManagerService` to securely hash passwords using scrypt
-- Implement password comparison for authentication
+- **User Registration** with email validation and password strength requirements
+- **JWT Authentication** with configurable expiry
+- **Profile Management** (get & update, protected routes)
+- **Password Hashing** via scrypt with random salt
+- **Rate Limiting** on login endpoint
+- **OpenAPI / Swagger** documentation at `/api/docs`
+- **Docker Compose** for local development (PostgreSQL included)
+- **Playwright Smoke Tests** for end-to-end validation
+- **Test UI** for manual API testing via browser
+- **12-Factor App** compliant (env-based config, stateless processes, port binding)
 
 ---
 
-## 🏗️ Architecture
+## Tech Stack
 
-The boilerplate follows a clean architecture pattern with:
-
-```
-src/
-├── controllers/     # HTTP request handlers
-├── services/        # Business logic layer
-├── repositories/    # Data access layer
-├── entities/        # TypeORM entities
-├── lib/             # Shared utilities and types
-└── events/          # Event handlers (optional)
-```
-
-### Tech Stack
-- **Runtime:** Node.js with TypeScript
-- **Framework:** Express.js with inversify-express-utils
-- **Database:** PostgreSQL with TypeORM
-- **DI Container:** Inversify
-- **Testing:** Jest with Supertest
+| Component       | Technology                          |
+|-----------------|-------------------------------------|
+| Runtime         | Node.js 18+ with TypeScript         |
+| Framework       | Express.js + inversify-express-utils |
+| Database        | PostgreSQL 16 + TypeORM             |
+| DI Container    | Inversify                           |
+| Auth            | JWT (jsonwebtoken)                  |
+| Validation      | class-validator + class-transformer |
+| API Docs        | Swagger UI (OpenAPI 3.0)            |
+| Testing         | Playwright (smoke / E2E)            |
+| Containerization| Docker + Docker Compose             |
 
 ---
 
-## 📝 Tasks Breakdown
-
-### Task 1: User Entity
-Complete the `User` entity in `src/entities/user.ts` with the following fields:
-- `id` (UUID, auto-generated)
-- `email` (string, unique)
-- `password` (string, hashed)
-- `firstName` (string)
-- `lastName` (string)
-- `createdAt` (timestamp)
-- `updatedAt` (timestamp)
-
-### Task 2: Password Manager Service
-Implement the `PasswordManagerService` in `src/services/password-manager-service.ts`:
-- `toHash(password: string)`: Hash a password with a random salt
-- `compare(storedPassword: string, suppliedPassword: string)`: Compare a supplied password with a stored hash
-
-### Task 3: User Repository
-Implement the `UserRepository` in `src/repositories/user-repository.ts`:
-- `findByEmail(email: string)`: Find a user by email
-- `findById(id: string)`: Find a user by ID
-- `create(userData: CreateUserDto)`: Create a new user
-- `update(id: string, userData: UpdateUserDto)`: Update user data
-
-### Task 4: User Service
-Implement the `UserService` in `src/services/user-service.ts`:
-- `register(userData: RegisterUserDto)`: Register a new user
-- `authenticate(email: string, password: string)`: Authenticate user and return JWT
-- `getProfile(userId: string)`: Get user profile
-- `updateProfile(userId: string, data: UpdateProfileDto)`: Update user profile
-
-### Task 5: User Controller
-Implement the `UserController` in `src/controllers/user-controller.ts`:
-- `POST /users/register` - Register a new user
-- `POST /users/login` - Authenticate and get JWT token
-- `GET /users/profile` - Get current user profile (protected)
-- `PUT /users/profile` - Update current user profile (protected)
-
-### Task 6: Authentication Middleware
-Create a middleware to protect routes that require authentication:
-- Validate JWT token from Authorization header
-- Extract user information and attach to request
-
----
-
-## 🔧 Getting Started
+## Quick Start
 
 ### Prerequisites
-- Node.js 18+
-- PostgreSQL database
-- Yarn package manager
 
-### Installation
+- **Node.js** 18+ and **Yarn**
+- **Docker** and **Docker Compose**
+- **Make** (pre-installed on macOS/Linux)
 
-```bash
-# Install dependencies
-yarn install
-
-# Set up environment variables
-cp env.example .env
-
-# Start development server
-yarn dev
-```
-
-### Environment Variables
-
-Create a `.env` file with the following variables:
-
-```env
-PORT=9000
-DATABASE_HOST=localhost
-DATABASE_PORT=5432
-DATABASE_NAME=case_study_db
-DATABASE_USER=postgres
-DATABASE_PASSWORD=your_password
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRES_IN=24h
-```
-
-### Running Tests
+### 1. Initialize the project
 
 ```bash
-# Run all tests
-yarn test
+make init
+```
 
-# Run tests in watch mode
-yarn test:watch
+This will:
+- Create `.env` from `env.example` (if not exists)
+- Install all Node.js dependencies
+- Install Playwright browsers
+- Start PostgreSQL via Docker Compose
+- Build TypeScript
+
+### 2. Start development server
+
+```bash
+make dev
+```
+
+The API will be available at **http://localhost:9002/api**
+
+### 3. Open API documentation
+
+Visit **http://localhost:9002/api/docs** for the interactive Swagger UI.
+
+### 4. Open the Test UI
+
+Open `test-ui/index.html` in your browser for a visual interface to test all API endpoints.
+
+### 5. Run smoke tests
+
+```bash
+npm run test
+```
+
+This runs the full Playwright smoke test suite against the running API.
+
+---
+
+## API Endpoints
+
+| Method | Endpoint              | Auth     | Description               |
+|--------|-----------------------|----------|---------------------------|
+| GET    | `/api/health-check`   | No       | Service health check      |
+| POST   | `/api/users/register` | No       | Register a new user       |
+| POST   | `/api/users/login`    | No       | Login and get JWT token   |
+| GET    | `/api/users/profile`  | Bearer   | Get current user profile  |
+| PUT    | `/api/users/profile`  | Bearer   | Update user profile       |
+| GET    | `/api/docs`           | No       | Swagger UI documentation  |
+
+### Register
+
+```bash
+curl -X POST http://localhost:9002/api/users/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "john@example.com",
+    "password": "SecurePass1",
+    "firstName": "John",
+    "lastName": "Doe"
+  }'
+```
+
+### Login
+
+```bash
+curl -X POST http://localhost:9002/api/users/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "john@example.com",
+    "password": "SecurePass1"
+  }'
+```
+
+### Get Profile (with token)
+
+```bash
+curl http://localhost:9002/api/users/profile \
+  -H "Authorization: Bearer <your-jwt-token>"
+```
+
+### Update Profile
+
+```bash
+curl -X PUT http://localhost:9002/api/users/profile \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <your-jwt-token>" \
+  -d '{"firstName": "Jane", "lastName": "Smith"}'
 ```
 
 ---
 
-## ✅ Evaluation Criteria
+## Environment Variables
 
-Your submission will be evaluated based on:
+All configuration comes from environment variables (12-factor app principle). See `env.example`:
 
-### Code Quality (40%)
-- Clean, readable, and maintainable code
-- Proper TypeScript usage with appropriate types
-- Consistent coding style (ESLint & Prettier)
-- SOLID principles adherence
-
-### Architecture (25%)
-- Proper separation of concerns
-- Correct use of dependency injection
-- Repository pattern implementation
-- Error handling strategy
-
-### Security (20%)
-- Secure password hashing implementation
-- JWT token handling
-- Input validation and sanitization
-- Protection against common vulnerabilities
-
-### Testing (15%)
-- Unit tests for services
-- Integration tests for API endpoints
-- Edge case coverage
+| Variable          | Default                                      | Description                 |
+|-------------------|----------------------------------------------|-----------------------------|
+| `PORT`            | `9002`                                       | Server port                 |
+| `NODE_ENV`        | `development`                                | Environment                 |
+| `DATABASE_HOST`   | `localhost`                                  | PostgreSQL host             |
+| `DATABASE_PORT`   | `5433`                                       | PostgreSQL port             |
+| `DATABASE_NAME`   | `case_study_db`                              | Database name               |
+| `DATABASE_USER`   | `postgres`                                   | Database user               |
+| `DATABASE_PASSWORD`| `postgres`                                  | Database password           |
+| `JWT_SECRET`      | `local-dev-jwt-secret-change-in-production`  | JWT signing secret          |
+| `JWT_EXPIRES_IN`  | `24h`                                        | JWT token expiry            |
 
 ---
 
-## 📦 Deliverables
+## Project Structure
 
-1. Complete implementation of all required features
-2. Unit tests for services (minimum 80% coverage)
-3. Integration tests for API endpoints
-4. Brief documentation of your design decisions (add to this README or create DESIGN.md)
-
----
-
-## 🎁 Bonus Points
-
-These are optional but will be considered favorably:
-
-- [ ] Implement refresh token mechanism
-- [ ] Add rate limiting for login attempts
-- [ ] Implement password reset flow (endpoint structure only)
-- [ ] Add request validation using class-validator
-- [ ] Docker Compose setup for local development
-- [ ] API documentation with Swagger/OpenAPI
-
----
-
-## 📚 Helpful Resources
-
-- [Inversify Documentation](https://inversify.io/)
-- [TypeORM Documentation](https://typeorm.io/)
-- [Express.js Documentation](https://expressjs.com/)
-- [JWT Introduction](https://jwt.io/introduction)
-
----
-
-## 🤝 Submission
-
-1. Fork this repository
-2. Create a new branch with your name: `feature/your-name`
-3. Implement the required features
-4. Push your changes and create a Pull Request
-5. Include any notes or assumptions in your PR description
+```
+├── src/
+│   ├── index.ts              # Application entry point
+│   ├── swagger.ts            # OpenAPI 3.0 specification
+│   ├── typeormconfig.ts      # Database configuration
+│   ├── controllers/          # HTTP request handlers
+│   │   └── user-controller.ts
+│   ├── dto/                  # Data Transfer Objects + validation
+│   │   ├── register-user.dto.ts
+│   │   ├── login-user.dto.ts
+│   │   └── update-profile.dto.ts
+│   ├── entities/             # TypeORM entities
+│   │   └── user.ts
+│   ├── lib/                  # Shared utilities and DI types
+│   │   ├── base-controller.ts
+│   │   └── types.ts
+│   ├── middleware/            # Express middleware
+│   │   └── auth.ts           # JWT authentication middleware
+│   ├── repositories/         # Data access layer
+│   │   └── user-repository.ts
+│   └── services/             # Business logic
+│       ├── password-manager-service.ts
+│       └── user-service.ts
+├── test-ui/                  # Test UI & Playwright smoke tests
+│   ├── index.html            # Visual API testing interface
+│   ├── smoke.spec.ts         # Playwright smoke tests
+│   └── playwright.config.ts  # Playwright configuration
+├── inversify.config.ts       # Dependency injection container
+├── docker-compose.yml        # Local development environment
+├── Dockerfile                # Production container build
+├── Makefile                  # Development commands
+├── env.example               # Environment variable template
+└── .env                      # Local environment (gitignored)
+```
 
 ---
 
-## ❓ Questions?
+## Make Commands
 
-If you have any questions about the requirements or need clarification, please reach out to your hiring contact.
+| Command       | Description                                          |
+|---------------|------------------------------------------------------|
+| `make init`   | Full project initialization (deps, DB, build)        |
+| `make dev`    | Start dev server with hot reload                     |
+| `make start`  | Start all services via Docker Compose                |
+| `make stop`   | Stop all services                                    |
+| `make test`   | Run Playwright smoke tests                           |
+| `make build`  | Build TypeScript                                     |
+| `make clean`  | Remove containers, volumes, dist, node_modules       |
+| `make logs`   | View Docker Compose logs                             |
+| `make db`     | Start only the PostgreSQL database                   |
 
-**Good luck! We're excited to see your solution.** 🎉
+---
+
+## Design Decisions
+
+1. **Inversify DI** — Clean separation of concerns; services, repositories, and controllers are bound via interface tokens.
+2. **Repository Pattern** — Data access is abstracted behind interfaces, making it easy to swap implementations or mock for tests.
+3. **scrypt for password hashing** — Node.js native, no external dependencies. Salt is stored alongside the hash (`hash.salt` format).
+4. **JWT stored client-side** — Stateless authentication following REST principles.
+5. **class-validator** — Declarative validation with decorators on DTOs.
+6. **Rate limiting** — Login endpoint is rate-limited to 10 attempts per 15 minutes.
+7. **TypeORM `synchronize: true`** — Auto-creates tables in development. Should be replaced with migrations in production.
+8. **12-Factor compliance** — Config via env vars, stateless processes, port binding, dev/prod parity via Docker.
+
+---
+
+## Security
+
+- Passwords hashed with scrypt + random salt (never stored in plain text)
+- JWT tokens with configurable expiry
+- Authorization header required for protected routes
+- Input validation on all endpoints
+- Rate limiting on login to prevent brute force
+- Passwords never returned in API responses
+
+---
+
+## License
+
+MIT

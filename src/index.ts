@@ -1,55 +1,94 @@
-import { json } from 'body-parser';
-
 import 'reflect-metadata';
 import dotenv from 'dotenv';
-import { InversifyExpressServer } from 'inversify-express-utils';
 
-// import { createKafkaClient, Producer, Consumer } from '@marta/eventbus/dist';
-
-// import { getDataSource } from './typeormconfig';
-
-import { diContainer } from '../inversify.config';
-// import { TYPES } from './lib';
-// import { exampleEventHandler } from './events/handlers';
-
+// Load environment variables BEFORE anything else (12-factor app)
 dotenv.config();
+
+import { json } from 'body-parser';
+import express from 'express';
+import path from 'path';
+import { InversifyExpressServer } from 'inversify-express-utils';
+import swaggerUi from 'swagger-ui-express';
+import rateLimit from 'express-rate-limit';
+
+import { getDataSource } from './typeormconfig';
+import { diContainer } from '../inversify.config';
+import { TYPES } from './lib';
+import { swaggerDocument } from './swagger';
 
 (async () => {
     try {
-        // Create Kafka producer and consumer instance
-        // const kafkaClient = await createKafkaClient();
-        // const producer = new Producer(kafkaClient);
-        // const consumer = new Consumer(kafkaClient, 'test-service-group');
-
-        // Subscribe to all the topics the service is interested in
-        // await consumer.subscribe([
-        //     { topic: 'test-topic', eventHandler: exampleEventHandler },
-        // ]);
-
-        // Bind producer instance to the DI container so it can be accessed from anywhere
-        // diContainer.bind(TYPES.producer).toConstantValue(producer);
-
         // DB setup
-        // const dataSource = await getDataSource();
-        // await dataSource.initialize();
-        // diContainer.bind(TYPES.DB).toConstantValue(dataSource);
+        const dataSource = getDataSource();
+        await dataSource.initialize();
+        console.log('Database connection established');
+        diContainer.bind(TYPES.DB).toConstantValue(dataSource);
 
         // Create app server
         const app = new InversifyExpressServer(diContainer, null, {
-            rootPath: '/partner-app/api',
+            rootPath: '/api',
         });
-        app.setConfig(app => {
-            app.use(json());
+
+        app.setConfig(expressApp => {
+            expressApp.use(json());
+
+            // Rate limiting for login endpoint
+            const loginLimiter = rateLimit({
+                windowMs: 15 * 60 * 1000, // 15 minutes
+                max: 10, // max 10 login attempts per window
+                message: {
+                    error: 'Too many login attempts, please try again later',
+                },
+                standardHeaders: true,
+                legacyHeaders: false,
+            });
+            expressApp.use('/api/users/login', loginLimiter);
+
+            // Swagger / OpenAPI documentation
+            expressApp.use(
+                '/api/docs',
+                swaggerUi.serve,
+                swaggerUi.setup(swaggerDocument),
+            );
+
+            // Serve Test UI as static files
+            expressApp.use(
+                '/test-ui',
+                express.static(path.join(__dirname, '../../test-ui')),
+            );
+
+            // CORS for local development
+            expressApp.use((_req, res, next) => {
+                res.header('Access-Control-Allow-Origin', '*');
+                res.header(
+                    'Access-Control-Allow-Headers',
+                    'Origin, X-Requested-With, Content-Type, Accept, Authorization',
+                );
+                res.header(
+                    'Access-Control-Allow-Methods',
+                    'GET, POST, PUT, DELETE, OPTIONS',
+                );
+                if (_req.method === 'OPTIONS') {
+                    return res.sendStatus(200);
+                }
+                next();
+            });
         });
 
         const server = app.build();
-
         const PORT = process.env.PORT || 9000;
 
         server.listen(PORT, () => {
             console.log(`Server listening on port ${PORT}`);
+            console.log(
+                `API docs available at http://localhost:${PORT}/api/docs`,
+            );
+            console.log(
+                `Test UI available at http://localhost:${PORT}/test-ui`,
+            );
         });
     } catch (err) {
-        console.error(err);
+        console.error('Failed to start server:', err);
+        process.exit(1);
     }
 })();

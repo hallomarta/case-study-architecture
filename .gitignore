@@ -1,7 +1,5 @@
 node_modules
-
 dist
-
 .env
 
 # Logs
@@ -13,4 +11,9 @@ yarn-error.log*
 
 .vscode
 
-kubeconfig-k8s-cluster
+# Test artifacts
+playwright-report
+test-results
+
+# Docker
+postgres_data
