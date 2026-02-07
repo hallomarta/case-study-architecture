@@ -176,7 +176,10 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:9002/api';
+        // Auto-detect API URL: works on localhost and GitHub Codespaces
+        const API_BASE = window.location.hostname === 'localhost'
+            ? 'http://localhost:9002/api'
+            : `${window.location.origin}/api`;
         let jwtToken = null;
 
         document.getElementById('apiUrl').textContent = API_BASE;
