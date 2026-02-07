@@ -10,7 +10,7 @@ init:
 		echo "ℹ️  .env already exists, skipping"; \
 	fi
 	@echo "📦 Installing Node.js dependencies..."
-	yarn install
+	npm install
 	@echo "📦 Installing Playwright browsers..."
 	npx playwright install --with-deps chromium
 	@echo "🐳 Starting PostgreSQL via Docker Compose..."
@@ -18,7 +18,7 @@ init:
 	@echo "⏳ Waiting for PostgreSQL to be ready..."
 	@sleep 3
 	@echo "🔨 Building TypeScript..."
-	yarn build
+	npm run build
 	@echo ""
 	@echo "✅ Project initialized successfully!"
 	@echo "   Run 'make dev' to start the development server"
@@ -27,7 +27,7 @@ init:
 # Start development server (with hot reload)
 dev:
 	docker compose up -d postgres
-	yarn dev
+	npm run dev
 
 # Start all services via Docker Compose
 start:
@@ -48,7 +48,7 @@ test:
 
 # Build TypeScript
 build:
-	yarn build
+	npm run build
 
 # View logs
 logs:

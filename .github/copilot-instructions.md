@@ -47,7 +47,7 @@ Input validation uses `class-validator` + `class-transformer`. In service method
 make init          # First-time setup: .env, deps, Playwright browsers, Postgres, build
 make dev           # Dev server with hot-reload (concurrently: tsc -w + nodemon)
 make test          # Playwright smoke tests (requires running server on :9002)
-yarn build         # One-shot TypeScript build (output: dist/)
+npm run build      # One-shot TypeScript build (output: dist/)
 ```
 
 - **Database**: PostgreSQL runs via Docker Compose on port **5433** (mapped to container 5432). `TypeORM.synchronize` auto-creates schema in dev.

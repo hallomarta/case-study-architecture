@@ -39,7 +39,7 @@ A fully functional user authentication microservice built with **Express.js**, *
 
 ### Prerequisites
 
-- **Node.js** 18+ and **Yarn**
+- **Node.js** 18+ and **npm**
 - **Docker** and **Docker Compose**
 - **Make** (pre-installed on macOS/Linux)
 
