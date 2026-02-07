@@ -42,8 +42,12 @@ const isDev = process.env.NODE_ENV !== 'production';
         });
 
         app.setConfig(expressApp => {
-            // Security headers
-            expressApp.use(helmet());
+            // Security headers — relax CSP in dev so test-ui inline scripts work
+            expressApp.use(
+                helmet({
+                    contentSecurityPolicy: isDev ? false : undefined,
+                }),
+            );
 
             // Body parser with size limit (HIGH-06)
             expressApp.use(json({ limit: '10kb' }));
