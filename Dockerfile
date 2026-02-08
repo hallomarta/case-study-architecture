@@ -25,6 +25,6 @@ COPY --from=builder /app/dist ./dist
 # Switch to non-root user
 USER appuser
 
-EXPOSE 9000
+EXPOSE 9002
 
 CMD ["node", "dist/src/index.js"]

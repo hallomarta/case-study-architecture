@@ -15,6 +15,7 @@ A fully functional user authentication microservice built with **Express.js**, *
 - **OpenAPI / Swagger** documentation at `/api/docs` (dev only)
 - **Docker Compose** for local development (PostgreSQL included)
 - **GitHub Codespaces** — one-click cloud development environment via `.devcontainer`
+- **GitHub Actions CI** — build, lint, E2E tests, and Docker build on every push/PR
 - **Playwright Smoke Tests** for end-to-end validation
 - **Test UI** for manual API testing via browser (dev only)
 - **12-Factor App** compliant (env-based config, stateless processes, port binding)
@@ -34,6 +35,7 @@ A fully functional user authentication microservice built with **Express.js**, *
 | Security        | helmet, express-rate-limit          |
 | API Docs        | Swagger UI (OpenAPI 3.0)            |
 | Testing         | Playwright (smoke / E2E)            |
+| CI/CD           | GitHub Actions                      |
 | Containerization| Docker + Docker Compose             |
 | Cloud Dev       | GitHub Codespaces (devcontainer)    |
 
@@ -181,6 +183,10 @@ All configuration comes from environment variables (12-factor app principle). Se
 │   ├── docker-compose.yml
 │   ├── Dockerfile
 │   └── start.sh
+├── .github/
+│   ├── copilot-instructions.md   # Copilot context for this project
+│   └── workflows/
+│       └── ci.yml                # CI pipeline (build, test, Docker)
 ├── src/
 │   ├── index.ts              # Application entry point
 │   ├── swagger.ts            # OpenAPI 3.0 specification
@@ -264,6 +270,8 @@ The original repository was a **commented-out scaffold** with only file skeleton
 | **Playwright smoke tests** (`test-ui/smoke.spec.ts`) — 11 end-to-end tests | To verify all API endpoints work correctly against a live server |
 | **Test UI** (`test-ui/index.html`) — browser-based API tester | To allow manual testing without curl or Postman |
 | **dotenv** integration with startup validation | To enforce required env vars (JWT_SECRET, DATABASE_HOST, DATABASE_NAME) at boot |
+| **GitHub Actions CI** (`.github/workflows/ci.yml`) — build, lint, Playwright E2E, Docker build | To validate every push and PR automatically with a full test pipeline |
+| **GitHub Copilot instructions** (`.github/copilot-instructions.md`) | To provide AI coding assistants with project-specific architecture context |
 | **`helmet`** — security headers middleware | To set Content-Security-Policy, X-Content-Type-Options, and other headers automatically |
 | **`express-rate-limit`** on login and register | To prevent brute-force and credential-stuffing attacks |
 | **CORS allowlist** via `CORS_ORIGINS` env var | To replace wildcard `*` with a configurable, restrictive origin list |
@@ -273,6 +281,7 @@ The original repository was a **commented-out scaffold** with only file skeleton
 | What | Was | Now | Why |
 |------|-----|-----|-----|
 | **Private npm packages** | `@marta/eventbus`, `@marta/release-scripts`, `@aws-sdk/client-ssm` | Removed | They required private registry access and are not needed for the auth service |
+| **Kubernetes deployment** | `deployment.yaml` (K8s Deployment + Service targeting AWS ECR, Kafka, RDS) | Removed | Replaced by GitHub Actions CI and Docker Compose; no K8s deployment needed for this case study |
 | **Package manager** | Yarn (with private registry) | npm | To eliminate private registry dependency |
 | **Node.js version** | 18 | 22 | To use the current LTS with better performance and ES2022+ features |
 | **TypeScript target** | ES5 | ES2022 | To leverage modern JS features and reduce transpilation overhead |
