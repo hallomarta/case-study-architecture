@@ -2,7 +2,8 @@ import 'reflect-metadata';
 import dotenv from 'dotenv';
 
 // Load environment variables BEFORE anything else (12-factor app)
-dotenv.config();
+// override: true ensures .env wins over inherited env (e.g. from docker-compose)
+dotenv.config({ override: true });
 
 // Validate required environment variables early
 const REQUIRED_ENV = ['JWT_SECRET', 'DATABASE_HOST', 'DATABASE_NAME'];
@@ -122,7 +123,7 @@ const isDev = process.env.NODE_ENV !== 'production';
         const server = app.build();
         const PORT = process.env.PORT || 9000;
 
-        server.listen(PORT, () => {
+        server.listen(Number(PORT), '0.0.0.0', () => {
             console.log(`Server listening on port ${PORT}`);
             if (isDev) {
                 console.log(
