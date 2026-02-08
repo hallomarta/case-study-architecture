@@ -52,6 +52,19 @@ setup_local_pg() {
 # Check if Docker Compose Postgres is reachable (devcontainer sets DATABASE_HOST=postgres)
 if [ "${DATABASE_HOST}" = "postgres" ] && pg_isready -h postgres -p 5432 -q 2>/dev/null; then
   echo "==> Docker Compose PostgreSQL is reachable"
+
+  # Write .env that matches the docker-compose environment
+  cat > /workspace/.env <<'EOF'
+PORT=9002
+NODE_ENV=development
+DATABASE_HOST=postgres
+DATABASE_PORT=5432
+DATABASE_NAME=case_study_db
+DATABASE_USER=postgres
+DATABASE_PASSWORD=postgres
+JWT_SECRET=codespaces_dev_secret_key
+JWT_EXPIRES_IN=24h
+EOF
 else
   # Fallback to local PG
   setup_local_pg
@@ -99,6 +112,12 @@ for i in $(seq 1 15); do
   fi
   sleep 1
 done
+
+# ── 5. Ensure port 9002 is public in Codespaces ──
+if [ -n "$CODESPACE_NAME" ] && command -v gh &>/dev/null; then
+  echo "==> Setting port 9002 to public..."
+  gh codespace ports visibility 9002:public -c "$CODESPACE_NAME" 2>/dev/null || true
+fi
 
 echo ""
 echo "==========================================="

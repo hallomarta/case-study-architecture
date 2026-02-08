@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import dotenv from 'dotenv';
 
 // Load environment variables BEFORE anything else (12-factor app)
-// override: true ensures .env wins over inherited env (e.g. from docker-compose)
+// .env is written by start.sh with the correct DB host for the current environment
 dotenv.config({ override: true });
 
 // Validate required environment variables early
