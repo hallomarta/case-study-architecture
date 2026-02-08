@@ -1,0 +1,37 @@
+{
+  "name": "Case Study Architecture",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
+
+  "forwardPorts": [9002],
+  "portsAttributes": {
+    "9002": {
+      "label": "API Server",
+      "onAutoForward": "openBrowserOnce",
+      "visibility": "public"
+    }
+  },
+
+  "postCreateCommand": "npm install",
+  "postStartCommand": ".devcontainer/start.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-vscode.vscode-typescript-next"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}

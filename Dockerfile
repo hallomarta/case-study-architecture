@@ -1,31 +1,30 @@
 # syntax=docker/dockerfile:1
 
-FROM node:21-alpine3.18 AS builder
+# --- Build stage ---
+FROM node:22-alpine AS builder
 WORKDIR /app
+
+COPY package.json package-lock.json* ./
+RUN npm ci
+
 COPY . .
+RUN npm run build
 
-ARG K8S_RDS_DB_NAME
-ARG K8S_RDS_MASTER_USERNAME
-ARG K8S_RDS_HOST
-ARG K8S_RDS_MASTER_PASSWORD
-
-RUN apk add openssh && \
-  apk add git && \
-  mkdir -p -m 0600 ~/.ssh && \
-  ssh-keyscan github.com >> ~/.ssh/known_hosts
-RUN --mount=type=ssh,id=github_ssh_key yarn install --production
-RUN yarn build
-
-ENV K8S_RDS_DB_NAME=$K8S_RDS_DB_NAME
-ENV K8S_RDS_MASTER_USERNAME=$K8S_RDS_MASTER_USERNAME
-ENV K8S_RDS_HOST=$K8S_RDS_HOST
-ENV K8S_RDS_MASTER_PASSWORD=$K8S_RDS_MASTER_PASSWORD
-
-FROM node:19-alpine3.16 AS final
+# --- Production stage ---
+FROM node:22-alpine AS final
 WORKDIR /app
-COPY ["package.json", "./"]
-COPY --from=builder /app/node_modules ./node_modules
+
+# Create non-root user (HIGH-07)
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY package.json package-lock.json* ./
+RUN npm ci --omit=dev && npm cache clean --force
+
 COPY --from=builder /app/dist ./dist
 
-EXPOSE 9000
-CMD ["yarn", "start" ]
+# Switch to non-root user
+USER appuser
+
+EXPOSE 9002
+
+CMD ["node", "dist/src/index.js"]
