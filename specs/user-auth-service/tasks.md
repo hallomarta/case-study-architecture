@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- [ ] 1. Define TYPES symbols and custom error classes
+- [x] 1. Define TYPES symbols and custom error classes
   - Uncomment and complete `src/lib/types.ts` with `DB`, `UserService`, `PasswordManagerService`, `UserRepository` symbols
   - Create `src/lib/errors.ts` with `BadRequestError`, `ConflictError`, `UnauthorizedError`, `NotFoundError` classes extending a base `AppError`
   - Uncomment `src/lib/index.ts` to re-export `types` and `errors`
