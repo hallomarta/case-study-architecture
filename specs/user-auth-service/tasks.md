@@ -43,8 +43,8 @@
     - Cover: successful registration, duplicate email, weak password, successful login, bad credentials, getProfile not found, updateProfile
     - _Requirements: 3.1–3.5, 4.1–4.4, 6.1, 7.1–7.2_
 
-- [ ] 6. Implement auth middleware
-  - [ ] 6.1 Create `src/middleware/auth-middleware.ts`
+- [x] 6. Implement auth middleware
+  - [x] 6.1 Create `src/middleware/auth-middleware.ts`
     - Read `Authorization: Bearer <token>` header, verify with `jsonwebtoken` using `JWT_SECRET`
     - Attach decoded payload to `res.locals.user`; return 401 for missing, malformed, or expired tokens
     - _Requirements: 5.1, 5.2, 5.3_
