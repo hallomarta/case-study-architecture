@@ -49,14 +49,14 @@
     - Attach decoded payload to `res.locals.user`; return 401 for missing, malformed, or expired tokens
     - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 7. Implement UserController and wire routes
-  - [ ] 7.1 Complete `src/controllers/user-controller.ts`
+- [x] 7. Implement UserController and wire routes
+  - [x] 7.1 Complete `src/controllers/user-controller.ts`
     - Plain class constructor accepting `UserService`; expose `router: Router`
     - Mount `POST /register`, `POST /login` (public) and `GET /profile`, `PUT /profile` (behind `authMiddleware`)
     - Perform inline input validation; catch `AppError` subclasses and map to correct HTTP status codes; catch unknown errors and return 500
     - Uncomment `src/controllers/index.ts` export
     - _Requirements: 3.1–3.5, 4.1–4.4, 5.1–5.3, 6.1–6.2, 7.1–7.3, 8.2_
-  - [ ] 7.2 Write integration tests for user endpoints
+  - [x] 7.2 Write integration tests for user endpoints
     - Use Supertest against the full Express app with a test DataSource
     - Cover: register success/duplicate/validation failure, login success/bad credentials, profile get/update with and without valid JWT
     - _Requirements: 3.1–3.5, 4.1–4.4, 6.1–6.2, 7.1–7.3_
