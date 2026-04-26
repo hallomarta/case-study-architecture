@@ -22,8 +22,8 @@
     - Verify `compare` returns `true` for matching and `false` for non-matching passwords
     - _Requirements: 2.1, 2.2_
 
-- [ ] 4. Implement UserRepository
-  - [ ] 4.1 Complete `src/repositories/user-repository.ts`
+- [x] 4. Implement UserRepository
+  - [x] 4.1 Complete `src/repositories/user-repository.ts`
     - Define `UserRepository` interface with `findByEmail`, `findById`, `create`, `update`
     - Implement `UserRepositoryImpl` injecting `TYPES.DB` (`DataSource`), using TypeORM `Repository<User>`
     - Uncomment `src/repositories/index.ts` export
