@@ -1,0 +1,290 @@
+import 'reflect-metadata';
+
+import { UserServiceImpl, RegisterUserDto, UpdateProfileDto } from './user-service';
+import { UserRepository } from '../repositories/user-repository';
+import { PasswordManagerService } from './password-manager-service';
+import { User } from '../entities/user';
+import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function makeUser(overrides: Partial<User> = {}): User {
+    const user = new User();
+    user.id = 'user-uuid-1';
+    user.email = 'alice@example.com';
+    user.password = 'salt.hash';
+    user.firstName = 'Alice';
+    user.lastName = 'Smith';
+    user.createdAt = new Date('2024-01-01T00:00:00Z');
+    user.updatedAt = new Date('2024-01-01T00:00:00Z');
+    return Object.assign(user, overrides);
+}
+
+function makeRegisterDto(overrides: Partial<RegisterUserDto> = {}): RegisterUserDto {
+    return {
+        email: 'alice@example.com',
+        password: 'Password1',
+        firstName: 'Alice',
+        lastName: 'Smith',
+        ...overrides,
+    };
+}
+
+// ─── Mocks ────────────────────────────────────────────────────────────────────
+
+function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocked<UserRepository> {
+    return {
+        findByEmail: jest.fn().mockResolvedValue(null),
+        findById: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(makeUser()),
+        update: jest.fn().mockResolvedValue(makeUser()),
+        ...overrides,
+    } as jest.Mocked<UserRepository>;
+}
+
+function makeMockPasswordManager(
+    overrides: Partial<PasswordManagerService> = {},
+): jest.Mocked<PasswordManagerService> {
+    return {
+        toHash: jest.fn().mockResolvedValue('salt.hash'),
+        compare: jest.fn().mockResolvedValue(true),
+        ...overrides,
+    } as jest.Mocked<PasswordManagerService>;
+}
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+describe('UserService', () => {
+    let repo: jest.Mocked<UserRepository>;
+    let passwordManager: jest.Mocked<PasswordManagerService>;
+    let service: UserServiceImpl;
+
+    beforeEach(() => {
+        repo = makeMockRepository();
+        passwordManager = makeMockPasswordManager();
+        service = new UserServiceImpl(repo, passwordManager);
+
+        // Provide JWT env vars for tests that call authenticate
+        process.env.JWT_SECRET = 'test-secret';
+        process.env.JWT_EXPIRES_IN = '1h';
+    });
+
+    afterEach(() => {
+        delete process.env.JWT_SECRET;
+        delete process.env.JWT_EXPIRES_IN;
+        jest.clearAllMocks();
+    });
+
+    // ── register ──────────────────────────────────────────────────────────────
+
+    describe('register', () => {
+        it('creates a user and returns a profile DTO (no password field)', async () => {
+            const dto = makeRegisterDto();
+            const result = await service.register(dto);
+
+            expect(repo.findByEmail).toHaveBeenCalledWith(dto.email);
+            expect(passwordManager.toHash).toHaveBeenCalledWith(dto.password);
+            expect(repo.create).toHaveBeenCalledWith({
+                email: dto.email,
+                password: 'salt.hash',
+                firstName: dto.firstName,
+                lastName: dto.lastName,
+            });
+
+            expect(result).toEqual({
+                id: 'user-uuid-1',
+                email: 'alice@example.com',
+                firstName: 'Alice',
+                lastName: 'Smith',
+                createdAt: expect.any(Date),
+                updatedAt: expect.any(Date),
+            });
+            expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+        });
+
+        it('throws ConflictError when the email is already registered', async () => {
+            repo.findByEmail.mockResolvedValue(makeUser());
+
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(ConflictError);
+            await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
+        });
+
+        it('throws BadRequestError for an invalid email format', async () => {
+            await expect(
+                service.register(makeRegisterDto({ email: 'not-an-email' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when password is too short', async () => {
+            await expect(
+                service.register(makeRegisterDto({ password: 'Ab1' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when password has no uppercase letter', async () => {
+            await expect(
+                service.register(makeRegisterDto({ password: 'password1' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when password has no lowercase letter', async () => {
+            await expect(
+                service.register(makeRegisterDto({ password: 'PASSWORD1' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when password has no digit', async () => {
+            await expect(
+                service.register(makeRegisterDto({ password: 'PasswordOnly' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when firstName is missing', async () => {
+            await expect(
+                service.register(makeRegisterDto({ firstName: '' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when lastName is missing', async () => {
+            await expect(
+                service.register(makeRegisterDto({ lastName: '' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+    });
+
+    // ── authenticate ──────────────────────────────────────────────────────────
+
+    describe('authenticate', () => {
+        it('returns a JWT token for valid credentials', async () => {
+            repo.findByEmail.mockResolvedValue(makeUser());
+            passwordManager.compare.mockResolvedValue(true);
+
+            const result = await service.authenticate('alice@example.com', 'Password1');
+
+            expect(result).toHaveProperty('token');
+            expect(typeof result.token).toBe('string');
+            // JWT has three dot-separated segments
+            expect(result.token.split('.')).toHaveLength(3);
+        });
+
+        it('throws UnauthorizedError when the email is not found', async () => {
+            repo.findByEmail.mockResolvedValue(null);
+
+            await expect(
+                service.authenticate('unknown@example.com', 'Password1'),
+            ).rejects.toThrow(UnauthorizedError);
+        });
+
+        it('throws UnauthorizedError when the password does not match', async () => {
+            repo.findByEmail.mockResolvedValue(makeUser());
+            passwordManager.compare.mockResolvedValue(false);
+
+            await expect(
+                service.authenticate('alice@example.com', 'WrongPassword1'),
+            ).rejects.toThrow(UnauthorizedError);
+        });
+
+        it('uses a generic error message that does not reveal which field failed', async () => {
+            repo.findByEmail.mockResolvedValue(null);
+
+            const error = await service
+                .authenticate('unknown@example.com', 'Password1')
+                .catch((e) => e);
+
+            expect(error).toBeInstanceOf(UnauthorizedError);
+            expect(error.message).toBe('Invalid credentials');
+        });
+
+        it('throws BadRequestError when email or password is missing', async () => {
+            await expect(service.authenticate('', 'Password1')).rejects.toThrow(BadRequestError);
+            await expect(service.authenticate('alice@example.com', '')).rejects.toThrow(
+                BadRequestError,
+            );
+        });
+    });
+
+    // ── getProfile ────────────────────────────────────────────────────────────
+
+    describe('getProfile', () => {
+        it('returns the user profile DTO for a valid userId', async () => {
+            repo.findById.mockResolvedValue(makeUser());
+
+            const result = await service.getProfile('user-uuid-1');
+
+            expect(repo.findById).toHaveBeenCalledWith('user-uuid-1');
+            expect(result).toMatchObject({
+                id: 'user-uuid-1',
+                email: 'alice@example.com',
+                firstName: 'Alice',
+                lastName: 'Smith',
+            });
+            expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+        });
+
+        it('throws NotFoundError when the user does not exist', async () => {
+            repo.findById.mockResolvedValue(null);
+
+            await expect(service.getProfile('nonexistent-id')).rejects.toThrow(NotFoundError);
+            await expect(service.getProfile('nonexistent-id')).rejects.toThrow('User not found');
+        });
+    });
+
+    // ── updateProfile ─────────────────────────────────────────────────────────
+
+    describe('updateProfile', () => {
+        it('updates firstName and returns the updated profile DTO', async () => {
+            const updatedUser = makeUser({ firstName: 'Alicia' });
+            repo.findById.mockResolvedValue(makeUser());
+            repo.update.mockResolvedValue(updatedUser);
+
+            const result = await service.updateProfile('user-uuid-1', { firstName: 'Alicia' });
+
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', { firstName: 'Alicia' });
+            expect(result.firstName).toBe('Alicia');
+        });
+
+        it('updates lastName and returns the updated profile DTO', async () => {
+            const updatedUser = makeUser({ lastName: 'Jones' });
+            repo.findById.mockResolvedValue(makeUser());
+            repo.update.mockResolvedValue(updatedUser);
+
+            const result = await service.updateProfile('user-uuid-1', { lastName: 'Jones' });
+
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', { lastName: 'Jones' });
+            expect(result.lastName).toBe('Jones');
+        });
+
+        it('updates both firstName and lastName', async () => {
+            const updatedUser = makeUser({ firstName: 'Alicia', lastName: 'Jones' });
+            repo.findById.mockResolvedValue(makeUser());
+            repo.update.mockResolvedValue(updatedUser);
+
+            const dto: UpdateProfileDto = { firstName: 'Alicia', lastName: 'Jones' };
+            const result = await service.updateProfile('user-uuid-1', dto);
+
+            expect(result.firstName).toBe('Alicia');
+            expect(result.lastName).toBe('Jones');
+        });
+
+        it('throws BadRequestError when neither firstName nor lastName is provided', async () => {
+            await expect(service.updateProfile('user-uuid-1', {})).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws NotFoundError when the user does not exist', async () => {
+            repo.findById.mockResolvedValue(null);
+
+            await expect(
+                service.updateProfile('nonexistent-id', { firstName: 'Bob' }),
+            ).rejects.toThrow(NotFoundError);
+        });
+
+        it('does not expose the password field in the returned DTO', async () => {
+            repo.findById.mockResolvedValue(makeUser());
+            repo.update.mockResolvedValue(makeUser({ firstName: 'Alicia' }));
+
+            const result = await service.updateProfile('user-uuid-1', { firstName: 'Alicia' });
+
+            expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+        });
+    });
+});

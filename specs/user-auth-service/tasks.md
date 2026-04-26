@@ -29,8 +29,8 @@
     - Uncomment `src/repositories/index.ts` export
     - _Requirements: 1.4, 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 5. Implement UserService
-  - [ ] 5.1 Complete `src/services/user-service.ts`
+- [x] 5. Implement UserService
+  - [x] 5.1 Complete `src/services/user-service.ts`
     - Define `UserService` interface and `RegisterUserDto`, `UpdateProfileDto`, `UserProfileDto` types
     - Implement `register`: validate email format and password strength, check for duplicate email (throw `ConflictError`), hash password, persist via repository, return `UserProfileDto`
     - Implement `authenticate`: look up user by email, compare password (throw `UnauthorizedError` on mismatch), sign and return JWT using `JWT_SECRET` / `JWT_EXPIRES_IN` env vars
@@ -38,7 +38,7 @@
     - Implement `updateProfile`: fetch by id, apply allowed fields, persist, return `UserProfileDto`
     - Uncomment `src/services/index.ts` exports
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 6.1, 7.1, 7.2_
-  - [ ] 5.2 Write unit tests for UserService
+  - [x] 5.2 Write unit tests for UserService
     - Mock `UserRepository` and `PasswordManagerService`
     - Cover: successful registration, duplicate email, weak password, successful login, bad credentials, getProfile not found, updateProfile
     - _Requirements: 3.1–3.5, 4.1–4.4, 6.1, 7.1–7.2_
