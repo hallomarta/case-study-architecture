@@ -6,8 +6,8 @@
   - Uncomment `src/lib/index.ts` to re-export `types` and `errors`
   - _Requirements: 8.1_
 
-- [ ] 2. Implement the User entity
-  - [ ] 2.1 Complete `src/entities/user.ts` with all columns (`id`, `email`, `password`, `firstName`, `lastName`, `createdAt`, `updatedAt`) using TypeORM decorators
+- [x] 2. Implement the User entity
+  - [x] 2.1 Complete `src/entities/user.ts` with all columns (`id`, `email`, `password`, `firstName`, `lastName`, `createdAt`, `updatedAt`) using TypeORM decorators
     - Use `@PrimaryGeneratedColumn('uuid')`, `@Column({ unique: true })`, `@CreateDateColumn`, `@UpdateDateColumn`
     - Uncomment `src/entities/index.ts` export
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
