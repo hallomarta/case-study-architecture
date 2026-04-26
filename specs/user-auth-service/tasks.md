@@ -12,12 +12,12 @@
     - Uncomment `src/entities/index.ts` export
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 3. Implement PasswordManagerService
-  - [ ] 3.1 Complete `src/services/password-manager-service.ts`
+- [x] 3. Implement PasswordManagerService
+  - [x] 3.1 Complete `src/services/password-manager-service.ts`
     - Implement `toHash`: generate 32-byte random salt, derive 64-byte key with `crypto.scrypt`, return `<hex-salt>.<hex-hash>`
     - Implement `compare`: split stored hash, re-derive key with stored salt, compare with `timingSafeEqual`
     - _Requirements: 2.1, 2.2, 2.3_
-  - [ ] 3.2 Write unit tests for PasswordManagerService
+  - [x] 3.2 Write unit tests for PasswordManagerService
     - Verify `toHash` returns the correct format
     - Verify `compare` returns `true` for matching and `false` for non-matching passwords
     - _Requirements: 2.1, 2.2_
