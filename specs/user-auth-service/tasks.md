@@ -61,10 +61,10 @@
     - Cover: register success/duplicate/validation failure, login success/bad credentials, profile get/update with and without valid JWT
     - _Requirements: 3.1–3.5, 4.1–4.4, 6.1–6.2, 7.1–7.3_
 
-- [ ] 8. Complete TypeORM config and DI wiring
-  - [ ] 8.1 Complete `src/typeormconfig.ts` — implement `getDataSource()` reading `DATABASE_*` env vars, registering the `User` entity, `synchronize: true` for dev
+- [x] 8. Complete TypeORM config and DI wiring
+  - [x] 8.1 Complete `src/typeormconfig.ts` — implement `getDataSource()` reading `DATABASE_*` env vars, registering the `User` entity, `synchronize: true` for dev
     - _Requirements: 8.3_
-  - [ ] 8.2 Update `inversify.config.ts` — uncomment and bind `PasswordManagerServiceImpl`, `UserRepositoryImpl`, `UserServiceImpl` to their `TYPES` symbols
+  - [x] 8.2 Update `inversify.config.ts` — uncomment and bind `PasswordManagerServiceImpl`, `UserRepositoryImpl`, `UserServiceImpl` to their `TYPES` symbols
     - _Requirements: 8.1_
-  - [ ] 8.3 Update `src/index.ts` — initialise `DataSource`, bind to `TYPES.DB`, resolve `UserService` from container, construct `UserController`, mount its router at `/partner-app/api/users`
+  - [x] 8.3 Update `src/index.ts` — initialise `DataSource`, bind to `TYPES.DB`, resolve `UserService` from container, construct `UserController`, mount its router at `/partner-app/api/users`
     - _Requirements: 8.2, 8.3_

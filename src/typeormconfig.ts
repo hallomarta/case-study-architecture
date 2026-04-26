@@ -2,6 +2,7 @@ import { SSMClient, GetParametersCommand } from '@aws-sdk/client-ssm';
 
 import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 import { DataSource } from 'typeorm';
+import { User } from './entities/user';
 
 const getParametersFromSSM = async () => {
     try {
@@ -36,3 +37,35 @@ const getParametersFromSSM = async () => {
 };
 
 // Configuration for Datasource
+export const getDataSource = async (): Promise<DataSource> => {
+    let options: PostgresConnectionOptions;
+
+    if (process.env.DATABASE_HOST) {
+        // Development: read connection params from environment variables
+        options = {
+            type: 'postgres',
+            host: process.env.DATABASE_HOST,
+            port: parseInt(process.env.DATABASE_PORT ?? '5432', 10),
+            database: process.env.DATABASE_NAME,
+            username: process.env.DATABASE_USER,
+            password: process.env.DATABASE_PASSWORD,
+            entities: [User],
+            synchronize: true,
+        };
+    } else {
+        // Production: fall back to SSM parameters
+        const ssmParams = await getParametersFromSSM();
+
+        options = {
+            type: 'postgres',
+            host: ssmParams?.['k8s_rds_host'],
+            database: ssmParams?.['k8s_rds_db_name'],
+            username: ssmParams?.['k8s_rds_master_username'],
+            password: ssmParams?.['k8s_rds_master_password'],
+            entities: [User],
+            synchronize: false,
+        };
+    }
+
+    return new DataSource(options);
+};
