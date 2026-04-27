@@ -1,5 +1,5 @@
 import { injectable, inject } from 'inversify';
-import { DataSource, Repository, LessThan } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { RefreshToken } from '../entities/refresh-token';
 import { TYPES } from '../lib/types';
 
