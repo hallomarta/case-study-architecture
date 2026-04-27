@@ -38,5 +38,6 @@ export const authMiddleware: RequestHandler = (req, res, next): void => {
         } else {
             res.status(401).json({ error: 'Unauthorized' });
         }
+        return;
     }
 };
