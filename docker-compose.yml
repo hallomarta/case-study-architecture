@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     container_name: case-study-postgres
     environment:
-      POSTGRES_DB: ${DATABASE_NAME:-case_study_db}
-      POSTGRES_USER: ${DATABASE_USER:-postgres}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-your_password}
+      POSTGRES_DB: ${POSTGRES_DB:-case_study_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-your_password}
     ports:
       - "5432:5432"
     volumes:
@@ -31,9 +31,9 @@ services:
       - DATABASE_TYPE=postgres
       - DATABASE_HOST=postgres
       - DATABASE_PORT=5432
-      - DATABASE_NAME=${DATABASE_NAME:-case_study_db}
-      - DATABASE_USER=${DATABASE_USER:-postgres}
-      - DATABASE_PASSWORD=${DATABASE_PASSWORD:-your_password}
+      - DATABASE_NAME=${POSTGRES_DB:-case_study_db}
+      - DATABASE_USER=${POSTGRES_USER:-postgres}
+      - DATABASE_PASSWORD=${POSTGRES_PASSWORD:-your_password}
       - JWT_SECRET=${JWT_SECRET:-your_super_secret_jwt_key_change_in_production}
       - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-24h}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your_refresh_token_secret}

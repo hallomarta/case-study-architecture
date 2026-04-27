@@ -148,6 +148,16 @@ docker compose up --build
 
 The database will be available at `localhost:5432` and the app at `localhost:9000`.
 
+**Environment Isolation:**
+
+Docker Compose is configured with its own defaults to avoid conflicts with local development (e.g., when using SQLite). It uses `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` variables, which default to safe values if not present in your `.env`.
+
+If you need to override these for Docker specifically, you can create a `.env.compose` file (based on `env.compose.example`) and run:
+
+```bash
+docker compose --env-file .env.compose up
+```
+
 To stop the infrastructure:
 
 ```bash
