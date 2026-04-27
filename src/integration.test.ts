@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import crypto from 'crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Express } from 'express';
@@ -277,6 +278,62 @@ describe('Integration Tests (README endpoints)', () => {
                 .post('/users/refresh-token')
                 .send({ refreshToken })
                 .expect(401);
+        });
+
+        it('should return 401 for a signed but invalid-shape refresh token', async () => {
+            const invalidShapeToken = jwt.sign({ notUserId: 'some-id' }, 'refresh-secret');
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken: invalidShapeToken })
+                .expect(401)
+                .then(response => {
+                    expect(response.body.error).toBe('Invalid refresh token');
+                });
+        });
+
+        it('should return 401 for a validly signed refresh token that is not in persistence', async () => {
+            const notInPersistenceToken = jwt.sign({ userId: 'some-user-id' }, 'refresh-secret');
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken: notInPersistenceToken })
+                .expect(401)
+                .then(response => {
+                    expect(response.body.error).toBe('Invalid refresh token');
+                });
+        });
+
+        it('should return 401 if decoded userId does not match stored userId', async () => {
+            // Create two users
+            const user1 = await dataSource.getRepository(User).save({
+                email: 'user1@example.com',
+                password: 'password',
+                firstName: 'User',
+                lastName: 'One',
+            });
+            const user2 = await dataSource.getRepository(User).save({
+                email: 'user2@example.com',
+                password: 'password',
+                firstName: 'User',
+                lastName: 'Two',
+            });
+
+            const token = jwt.sign({ userId: user1.id }, 'refresh-secret');
+            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+            // Store token for user1 but associate it with user2 in DB
+            await dataSource.getRepository(RefreshToken).save({
+                userId: user2.id,
+                tokenHash: tokenHash,
+                expiresAt: new Date(Date.now() + 10000),
+            });
+
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken: token })
+                .expect(401)
+                .then(response => {
+                    expect(response.body.error).toBe('Invalid refresh token');
+                });
         });
     });
 

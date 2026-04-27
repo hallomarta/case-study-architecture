@@ -46,6 +46,19 @@ export interface AuthResponseDto {
     refreshToken: string;
 }
 
+export interface RefreshTokenPayload {
+    userId: string;
+}
+
+function isRefreshTokenPayload(payload: any): payload is RefreshTokenPayload {
+    return (
+        payload !== null &&
+        typeof payload === 'object' &&
+        typeof payload.userId === 'string' &&
+        payload.userId.trim().length > 0
+    );
+}
+
 // ─── Interface ───────────────────────────────────────────────────────────────
 
 export interface UserService {
@@ -216,17 +229,26 @@ export class UserServiceImpl implements UserService {
             throw new Error('JWT_REFRESH_SECRET environment variable is not set');
         }
 
-        let decoded: { userId: string };
+        let decoded: any;
         try {
-            decoded = jwt.verify(refreshToken, secret) as { userId: string };
+            decoded = jwt.verify(refreshToken, secret);
         } catch (error) {
+            throw new UnauthorizedError('Invalid refresh token');
+        }
+
+        if (!isRefreshTokenPayload(decoded)) {
             throw new UnauthorizedError('Invalid refresh token');
         }
 
         const tokenHash = this.hashToken(refreshToken);
         const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
 
-        if (!storedToken || storedToken.revokedAt || storedToken.expiresAt < new Date()) {
+        if (
+            !storedToken ||
+            storedToken.revokedAt ||
+            storedToken.expiresAt < new Date() ||
+            storedToken.userId !== decoded.userId
+        ) {
             throw new UnauthorizedError('Invalid refresh token');
         }
 
