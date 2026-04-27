@@ -472,7 +472,12 @@ describe('UserService', () => {
             const refreshToken = jwt.sign(
                 { userId: mockUser.id, jti: 'test-jti' },
                 refreshSecret,
-                { expiresIn: '7d' }
+                {
+                    expiresIn: '7d',
+                    algorithm: 'HS256',
+                    issuer: 'case-study-api',
+                    audience: 'case-study-refresh-tokens',
+                }
             );
 
             refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
@@ -504,7 +509,12 @@ describe('UserService', () => {
             const refreshToken = jwt.sign(
                 { userId: mockUser.id, jti: 'test-jti' },
                 refreshSecret,
-                { expiresIn: '7d' }
+                {
+                    expiresIn: '7d',
+                    algorithm: 'HS256',
+                    issuer: 'case-study-api',
+                    audience: 'case-study-refresh-tokens',
+                }
             );
 
             refreshTokenRepo.findActiveByTokenHash.mockResolvedValue(null);

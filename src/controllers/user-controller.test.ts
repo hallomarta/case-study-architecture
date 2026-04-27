@@ -93,7 +93,12 @@ function buildToken(
     email: string,
     secret: string = TEST_SECRET
 ): string {
-    return jwt.sign({ userId, email }, secret, { expiresIn: '1h' });
+    return jwt.sign({ userId, email }, secret, {
+        expiresIn: '1h',
+        algorithm: 'HS256',
+        issuer: 'case-study-api',
+        audience: 'case-study-users',
+    });
 }
 
 /** Create a minimal Express app with the UserController mounted. */
@@ -338,7 +343,12 @@ describe('UserController integration', () => {
             const refreshToken = jwt.sign(
                 { userId: mockUser.id, jti: 'test-jti' },
                 'refresh-secret',
-                { expiresIn: '7d' }
+                {
+                    expiresIn: '7d',
+                    algorithm: 'HS256',
+                    issuer: 'case-study-api',
+                    audience: 'case-study-refresh-tokens',
+                }
             );
 
             refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({

@@ -19,6 +19,12 @@ export async function bootstrap() {
         }
     }
 
+    if (process.env.JWT_SECRET === process.env.JWT_REFRESH_SECRET) {
+        throw new Error(
+            'JWT_SECRET and JWT_REFRESH_SECRET must be different for security'
+        );
+    }
+
     // DB setup — initialise DataSource and bind to DI container
     const dataSource = await getDataSource();
     await dataSource.initialize();

@@ -29,7 +29,11 @@ export const authMiddleware: RequestHandler = (req, res, next): void => {
     }
 
     try {
-        const payload = jwt.verify(token, secret);
+        const payload = jwt.verify(token, secret, {
+            algorithms: ['HS256'],
+            issuer: process.env.JWT_ISSUER || 'case-study-api',
+            audience: process.env.JWT_AUDIENCE || 'case-study-users',
+        });
 
         if (!isValidPayload(payload)) {
             res.status(401).json({ error: 'Unauthorized' });

@@ -8,9 +8,15 @@ const TEST_SECRET = 'test-secret-key';
 
 function buildToken(
     payload: Record<string, unknown>,
-    secret: string = TEST_SECRET
+    secret: string = TEST_SECRET,
+    options: jwt.SignOptions = {}
 ): string {
-    return jwt.sign(payload, secret);
+    return jwt.sign(payload, secret, {
+        algorithm: 'HS256',
+        issuer: 'case-study-api',
+        audience: 'case-study-users',
+        ...options,
+    });
 }
 
 function makeValidToken(overrides: Record<string, unknown> = {}): string {
@@ -173,6 +179,21 @@ describe('authMiddleware', () => {
 
         it('returns 401 with { error: "Unauthorized" } for a completely random string', () => {
             const req = makeMockReq('Bearer thisisnotavalidtoken');
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('returns 401 with { error: "Unauthorized" } for a token signed with an unexpected algorithm', () => {
+            // RS256 requires a private key, but we can simulate by manually building a token
+            // or just using another HMAC one if jsonwebtoken allows us to bypass locally.
+            // Actually, we want to test that jwt.verify rejects it because of algorithms: ['HS256']
+            const token = jwt.sign({ userId: '1', email: 'a@b.com' }, TEST_SECRET, { algorithm: 'HS384' });
+            const req = makeMockReq(`Bearer ${token}`);
             const { res } = makeMockRes();
 
             authMiddleware(req as Request, res as Response, next);
