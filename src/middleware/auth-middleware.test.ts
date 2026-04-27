@@ -183,4 +183,92 @@ describe('authMiddleware', () => {
             expect(res.json).toHaveBeenCalledWith({ error: 'Token expired' });
         });
     });
+
+    // ── Payload Validation ────────────────────────────────────────────────────
+
+    describe('payload validation', () => {
+        it('rejects string payloads', () => {
+            const token = jwt.sign('just-a-string', TEST_SECRET);
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('rejects payloads with missing userId', () => {
+            const token = buildToken({ email: 'alice@example.com' });
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('rejects payloads with missing email', () => {
+            const token = buildToken({ userId: 'user-1' });
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('rejects payloads with empty userId', () => {
+            const token = buildToken({ userId: '', email: 'alice@example.com' });
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('rejects payloads where userId is not a string', () => {
+            const token = buildToken({ userId: 123, email: 'alice@example.com' });
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('rejects payloads where email is not a string', () => {
+            const token = buildToken({ userId: 'user-1', email: true });
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+
+        it('rejects payloads with empty email', () => {
+            const token = buildToken({ userId: 'user-1', email: '' });
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+    });
 });

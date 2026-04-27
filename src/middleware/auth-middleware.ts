@@ -29,7 +29,13 @@ export const authMiddleware: RequestHandler = (req, res, next): void => {
     }
 
     try {
-        const payload = jwt.verify(token, secret) as JwtPayload;
+        const payload = jwt.verify(token, secret);
+
+        if (!isValidPayload(payload)) {
+            res.status(401).json({ error: 'Unauthorized' });
+            return;
+        }
+
         res.locals.user = payload;
         next();
     } catch (err: unknown) {
@@ -41,3 +47,21 @@ export const authMiddleware: RequestHandler = (req, res, next): void => {
         return;
     }
 };
+
+function isValidPayload(payload: unknown): payload is JwtPayload {
+    if (typeof payload !== 'object' || payload === null) {
+        return false;
+    }
+
+    const p = payload as Record<string, unknown>;
+
+    if (typeof p.userId !== 'string' || p.userId.trim() === '') {
+        return false;
+    }
+
+    if (typeof p.email !== 'string' || p.email.trim() === '') {
+        return false;
+    }
+
+    return true;
+}

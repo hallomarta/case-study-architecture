@@ -256,6 +256,39 @@ describe('Integration Tests (README endpoints)', () => {
             
             expect(response.body.error).toBe('Token expired');
         });
+
+        it('should return 401 for signed but invalid-shape token (missing email)', async () => {
+            const token = jwt.sign({ userId }, JWT_SECRET);
+            
+            const response = await request(app)
+                .get('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(401);
+
+            expect(response.body.error).toBe('Unauthorized');
+        });
+
+        it('should return 401 for signed but invalid-shape token (missing userId)', async () => {
+            const token = jwt.sign({ email: 'profile@example.com' }, JWT_SECRET);
+            
+            const response = await request(app)
+                .get('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(401);
+
+            expect(response.body.error).toBe('Unauthorized');
+        });
+
+        it('should return 401 for signed string payload', async () => {
+            const token = jwt.sign('just-a-string', JWT_SECRET);
+            
+            const response = await request(app)
+                .get('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(401);
+
+            expect(response.body.error).toBe('Unauthorized');
+        });
     });
 
     describe('PUT /users/profile', () => {
