@@ -237,6 +237,23 @@ describe('Integration Tests (README endpoints)', () => {
 
             expect(response.body.error).toBe('Invalid credentials');
         });
+
+        it('should return 401 for a user with a corrupt stored password hash', async () => {
+            await dataSource.getRepository(User).save({
+                email: 'corrupt@example.com',
+                password: 'not-a-valid-hash',
+                firstName: 'Corrupt',
+                lastName: 'User',
+            });
+
+            const response = await loginUser({
+                email: 'corrupt@example.com',
+                password: 'Password1',
+            })
+                .expect(401);
+
+            expect(response.body.error).toBe('Invalid credentials');
+        });
     });
 
     describe('POST /users/refresh-token', () => {

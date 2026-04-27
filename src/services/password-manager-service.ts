@@ -26,7 +26,22 @@ export class PasswordManagerServiceImpl implements PasswordManagerService {
     }
 
     async compare(storedPassword: string, suppliedPassword: string): Promise<boolean> {
-        const [saltHex, hashHex] = storedPassword.split('.');
+        const parts = storedPassword.split('.');
+        if (parts.length !== 2) {
+            return false;
+        }
+
+        const [saltHex, hashHex] = parts;
+
+        if (saltHex.length !== 64 || hashHex.length !== 128) {
+            return false;
+        }
+
+        const hexRegex = /^[0-9a-fA-F]+$/;
+        if (!hexRegex.test(saltHex) || !hexRegex.test(hashHex)) {
+            return false;
+        }
+
         const salt = Buffer.from(saltHex, 'hex');
         const storedHash = Buffer.from(hashHex, 'hex');
         const derivedKey = (await scryptAsync(suppliedPassword, salt, 64)) as Buffer;

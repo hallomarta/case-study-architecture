@@ -51,5 +51,52 @@ describe('PasswordManagerService', () => {
             const result = await service.compare(storedHash, '');
             expect(result).toBe(false);
         });
+
+        it('returns false when compare("", "Password1") is called', async () => {
+            const result = await service.compare('', 'Password1');
+            expect(result).toBe(false);
+        });
+
+        it('returns false when compare("not-a-hash", "Password1") is called', async () => {
+            const result = await service.compare('not-a-hash', 'Password1');
+            expect(result).toBe(false);
+        });
+
+        it('returns false when wrong number of hash segments are present', async () => {
+            const result = await service.compare('abc.def.ghi', 'Password1');
+            expect(result).toBe(false);
+        });
+
+        it('returns false for non-hex salt', async () => {
+            const validHash = await service.toHash('Password1');
+            const [, hashPart] = validHash.split('.');
+            const invalidSalt = 'z'.repeat(64);
+            const result = await service.compare(`${invalidSalt}.${hashPart}`, 'Password1');
+            expect(result).toBe(false);
+        });
+
+        it('returns false for non-hex hash', async () => {
+            const validHash = await service.toHash('Password1');
+            const [saltPart] = validHash.split('.');
+            const invalidHash = 'z'.repeat(128);
+            const result = await service.compare(`${saltPart}.${invalidHash}`, 'Password1');
+            expect(result).toBe(false);
+        });
+
+        it('returns false for short salt', async () => {
+            const validHash = await service.toHash('Password1');
+            const [, hashPart] = validHash.split('.');
+            const shortSalt = 'a'.repeat(62);
+            const result = await service.compare(`${shortSalt}.${hashPart}`, 'Password1');
+            expect(result).toBe(false);
+        });
+
+        it('returns false for short hash', async () => {
+            const validHash = await service.toHash('Password1');
+            const [saltPart] = validHash.split('.');
+            const shortHash = 'a'.repeat(126);
+            const result = await service.compare(`${saltPart}.${shortHash}`, 'Password1');
+            expect(result).toBe(false);
+        });
     });
 });
