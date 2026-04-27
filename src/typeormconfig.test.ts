@@ -26,6 +26,7 @@ describe('typeormconfig', () => {
             expect((dataSource.options as { database: string }).database).toBe(
                 'database.sqlite'
             );
+            expect(dataSource.options.synchronize).toBe(true);
         });
 
         it('should use provided DATABASE_NAME for sqlite', async () => {
@@ -59,6 +60,18 @@ describe('typeormconfig', () => {
             expect(opts.username).toBe('user');
             expect(opts.password).toBe('pass');
             expect(opts.port).toBe(5432);
+            expect(opts.synchronize).toBe(false);
+        });
+
+        it('should enable synchronize when DATABASE_SYNCHRONIZE is true', async () => {
+            process.env.DATABASE_HOST = 'localhost';
+            process.env.DATABASE_NAME = 'mydb';
+            process.env.DATABASE_USER = 'user';
+            process.env.DATABASE_PASSWORD = 'pass';
+            process.env.DATABASE_SYNCHRONIZE = 'true';
+
+            const dataSource = await getDataSource();
+            expect(dataSource.options.synchronize).toBe(true);
         });
 
         it('should fail if required postgres env vars are missing', async () => {
@@ -98,6 +111,28 @@ describe('typeormconfig', () => {
             expect(opts.database).toBe('ssm-db');
             expect(opts.username).toBe('ssm-user');
             expect(opts.password).toBe('ssm-pass');
+            expect(opts.synchronize).toBe(false);
+        });
+
+        it('should enable synchronize for SSM when DATABASE_SYNCHRONIZE is true', async () => {
+            delete process.env.DATABASE_TYPE;
+            delete process.env.DATABASE_HOST;
+            process.env.DATABASE_SYNCHRONIZE = 'true';
+
+            const mockSend = jest.fn().mockResolvedValue({
+                Parameters: [
+                    { Name: 'k8s_rds_host', Value: 'ssm-host' },
+                    { Name: 'k8s_rds_db_name', Value: 'ssm-db' },
+                    { Name: 'k8s_rds_master_username', Value: 'ssm-user' },
+                    { Name: 'k8s_rds_master_password', Value: 'ssm-pass' },
+                ],
+            });
+            (SSMClient.prototype.send as jest.Mock).mockImplementation(
+                mockSend
+            );
+
+            const dataSource = await getDataSource();
+            expect(dataSource.options.synchronize).toBe(true);
         });
 
         it('should throw when SSM fails', async () => {

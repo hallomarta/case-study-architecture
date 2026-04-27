@@ -210,6 +210,15 @@ JWT_REFRESH_SECRET=your_refresh_token_secret
 JWT_REFRESH_EXPIRES_IN=7d
 ```
 
+### Database Synchronization
+
+For PostgreSQL, the application defaults to `synchronize: false` to prevent accidental schema changes in production-like environments.
+
+To enable automatic schema synchronization during local development:
+- Set `DATABASE_SYNCHRONIZE=true` in your `.env` or `.env.compose` file.
+
+When using SQLite (the default for local development if not configured otherwise), `synchronize` is always `true` to keep the development and testing experience seamless.
+
 ### Running Tests
 
 ```bash

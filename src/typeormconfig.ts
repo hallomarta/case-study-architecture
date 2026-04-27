@@ -1,7 +1,7 @@
 import { SSMClient, GetParametersCommand } from '@aws-sdk/client-ssm';
-
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { User, RefreshToken, PasswordResetToken } from './entities';
+import * as migrations from './migrations';
 
 interface SsmParams {
     k8s_rds_host: string;
@@ -100,7 +100,9 @@ export const getDataSource = async (): Promise<DataSource> => {
             username,
             password,
             entities: [User, RefreshToken, PasswordResetToken],
-            synchronize: true,
+            synchronize: process.env.DATABASE_SYNCHRONIZE === 'true',
+            migrations: Object.values(migrations),
+            migrationsRun: process.env.DATABASE_SYNCHRONIZE !== 'true',
         };
     } else {
         // Production: fall back to SSM parameters
@@ -113,7 +115,9 @@ export const getDataSource = async (): Promise<DataSource> => {
             username: ssmParams.k8s_rds_master_username,
             password: ssmParams.k8s_rds_master_password,
             entities: [User, RefreshToken, PasswordResetToken],
-            synchronize: false,
+            synchronize: process.env.DATABASE_SYNCHRONIZE === 'true',
+            migrations: Object.values(migrations),
+            migrationsRun: process.env.DATABASE_SYNCHRONIZE !== 'true',
         };
     }
 

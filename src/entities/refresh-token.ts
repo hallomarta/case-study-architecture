@@ -14,6 +14,7 @@ export class RefreshToken {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
+    @Index()
     @Column()
     userId: string;
 

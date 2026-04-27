@@ -5,6 +5,7 @@ import {
     CreateDateColumn,
     ManyToOne,
     JoinColumn,
+    Index,
 } from 'typeorm';
 import { User } from './user';
 
@@ -13,6 +14,7 @@ export class PasswordResetToken {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
+    @Index()
     @Column()
     userId: string;
 
@@ -20,6 +22,7 @@ export class PasswordResetToken {
     @JoinColumn({ name: 'userId' })
     user: User;
 
+    @Index({ unique: true })
     @Column()
     tokenHash: string;
 
