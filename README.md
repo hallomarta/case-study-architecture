@@ -72,9 +72,9 @@ src/
 ### Tech Stack
 
 - **Runtime:** Node.js with TypeScript
-- **Framework:** Express.js with inversify-express-utils
+- **Framework:** Express.js with plain Router composition
 - **Database:** PostgreSQL with TypeORM
-- **DI Container:** Inversify
+- **DI Container:** Inversify for services, repositories, and shared dependencies
 - **Testing:** Jest with Supertest
 
 ---
