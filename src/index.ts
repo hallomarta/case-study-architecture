@@ -28,7 +28,7 @@ import { UserController } from './controllers';
         app.use(json());
 
         // Mount user router
-        app.use('/partner-app/api/users', userController.router);
+        app.use('/users', userController.router);
 
         const PORT = process.env.PORT || 9000;
 
