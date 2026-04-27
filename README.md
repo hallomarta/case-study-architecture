@@ -130,6 +130,32 @@ cp env.example .env
 yarn dev
 ```
 
+### Docker Compose (Alternative)
+
+If you have Docker installed, you can start the infrastructure (Postgres) or the entire application using Docker Compose.
+
+```bash
+# Start only the database
+docker compose up -d postgres
+
+# Start the entire application and database
+docker compose up --build
+```
+
+The database will be available at `localhost:5432` and the app at `localhost:9000`.
+
+To stop the infrastructure:
+
+```bash
+docker compose down
+```
+
+To clean up volumes:
+
+```bash
+docker compose down -v
+```
+
 ### Environment Variables
 
 Create a `.env` file with the following variables:
@@ -203,7 +229,7 @@ These are optional but will be considered favorably:
 - [x] Add rate limiting for login attempts
 - [x] Implement password reset flow (endpoint structure only)
 - [x] Add request validation using class-validator
-- [ ] Docker Compose setup for local development
+- [x] Docker Compose setup for local development
 - [ ] API documentation with Swagger/OpenAPI
 
 ### Request Validation
