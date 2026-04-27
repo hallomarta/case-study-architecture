@@ -1,9 +1,12 @@
 /**
- * Integration tests for UserController
+ * Component tests for UserController
  *
- * These tests use Supertest against a real Express app wired with UserController,
- * UserServiceImpl, and PasswordManagerServiceImpl. The UserRepository is mocked
- * so no real database connection is required.
+ * These tests verify the UserController and its interaction with UserServiceImpl
+ * and PasswordManagerServiceImpl.
+ *
+ * NOTE: The UserRepository is MOCKED here to allow fast, database-independent
+ * testing of the controller and service logic. For full end-to-end integration
+ * tests including real database behavior, see src/integration.test.ts.
  *
  * Requirements covered: 3.1–3.5, 4.1–4.4, 6.1–6.2, 7.1–7.3
  */
@@ -68,17 +71,18 @@ function buildApp(repo: jest.Mocked<UserRepository>) {
 describe('UserController integration', () => {
     let repo: jest.Mocked<UserRepository>;
     let app: ReturnType<typeof buildApp>;
+    let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
         repo = makeMockRepository();
         app = buildApp(repo);
+        originalEnv = { ...process.env };
         process.env.JWT_SECRET = TEST_SECRET;
         process.env.JWT_EXPIRES_IN = TEST_EXPIRES_IN;
     });
 
     afterEach(() => {
-        delete process.env.JWT_SECRET;
-        delete process.env.JWT_EXPIRES_IN;
+        process.env = originalEnv;
         jest.clearAllMocks();
     });
 

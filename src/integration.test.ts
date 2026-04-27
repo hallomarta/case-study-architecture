@@ -12,6 +12,7 @@ import { UserRepository, UserRepositoryImpl } from './repositories/user-reposito
 import { UserServiceImpl, UserService } from './services/user-service';
 import { PasswordManagerServiceImpl, PasswordManagerService } from './services/password-manager-service';
 import { UserController } from './controllers/user-controller';
+import { JwtPayload } from './middleware/auth-middleware';
 import { TYPES } from './lib';
 
 /**
@@ -46,7 +47,15 @@ describe('Integration Tests (README endpoints)', () => {
 
     const JWT_SECRET = 'integration-test-secret';
 
+    let originalEnv: NodeJS.ProcessEnv;
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    const registerUser = (data: Record<string, unknown>) => request(app).post('/users/register').send(data);
+    const loginUser = (data: Record<string, unknown>) => request(app).post('/users/login').send(data);
+
     beforeAll(async () => {
+        originalEnv = { ...process.env };
         process.env.JWT_SECRET = JWT_SECRET;
         process.env.JWT_EXPIRES_IN = '1h';
 
@@ -67,8 +76,7 @@ describe('Integration Tests (README endpoints)', () => {
 
     afterAll(async () => {
         await dataSource.destroy();
-        delete process.env.JWT_SECRET;
-        delete process.env.JWT_EXPIRES_IN;
+        process.env = originalEnv;
     });
 
     beforeEach(async () => {
@@ -85,10 +93,10 @@ describe('Integration Tests (README endpoints)', () => {
         };
 
         it('should register a user successfully and hash the password', async () => {
-            const response = await request(app)
-                .post('/users/register')
-                .send(validRegistration)
-                .expect(201);
+            const response = await registerUser(validRegistration).expect(201);
+
+            // Verify supported path assertion
+            expect(response.status).toBe(201);
 
             expect(response.body).toMatchObject({
                 email: 'test@example.com',
@@ -100,49 +108,47 @@ describe('Integration Tests (README endpoints)', () => {
 
             // Verify hashing
             const user = await dataSource.getRepository(User).findOneBy({ email: 'test@example.com' });
-            expect(user).toBeDefined();
-            expect(user!.password).not.toBe('Password1');
-            expect(user!.password).toContain('.'); // Our password manager uses salt.hash format
+            expect(user).not.toBeNull();
+            expect(user?.password).not.toBe('Password1');
+            expect(user?.password).toContain('.'); // Our password manager uses salt.hash format
         });
 
         it('should return 409 for duplicate registration', async () => {
-            await request(app).post('/users/register').send(validRegistration).expect(201);
+            await registerUser(validRegistration).expect(201);
 
-            const response = await request(app)
-                .post('/users/register')
-                .send(validRegistration)
-                .expect(409);
+            const response = await registerUser(validRegistration).expect(409);
 
             expect(response.body.error).toBe('Email already in use');
         });
 
         it('should return 409 for duplicate registration (case-insensitive email)', async () => {
-            await request(app).post('/users/register').send(validRegistration).expect(201);
+            await registerUser(validRegistration).expect(201);
 
-            const response = await request(app)
-                .post('/users/register')
-                .send({ ...validRegistration, email: 'TEST@EXAMPLE.COM' })
-                .expect(409);
+            const response = await registerUser({ ...validRegistration, email: 'TEST@EXAMPLE.COM' }).expect(409);
 
             expect(response.body.error).toBe('Email already in use');
         });
 
         it('should return 409 when a race condition occurs (database-level duplicate handling)', async () => {
-            await request(app).post('/users/register').send(validRegistration).expect(201);
+            await registerUser(validRegistration).expect(201);
 
             // Force findByEmail to return null even though the user exists,
             // simulating a race condition where the pre-check passes.
             const findByEmailSpy = jest.spyOn(userRepository, 'findByEmail').mockResolvedValueOnce(null);
 
-            const response = await request(app)
-                .post('/users/register')
-                .send(validRegistration)
-                .expect(409);
+            const response = await registerUser(validRegistration).expect(409);
 
             expect(response.body.error).toBe('Email already in use');
             expect(findByEmailSpy).toHaveBeenCalled();
 
             findByEmailSpy.mockRestore();
+        });
+
+        it('should not support the legacy /partner-app/api prefix', async () => {
+            await request(app)
+                .post('/partner-app/api/users/register')
+                .send(validRegistration)
+                .expect(404);
         });
 
         it('should return 400 for validation failures', async () => {
@@ -174,55 +180,47 @@ describe('Integration Tests (README endpoints)', () => {
         };
 
         beforeEach(async () => {
-            await request(app).post('/users/register').send(validRegistration).expect(201);
+            await registerUser(validRegistration).expect(201);
         });
 
         it('should login successfully and return a JWT', async () => {
-            const response = await request(app)
-                .post('/users/login')
-                .send({
-                    email: 'login@example.com',
-                    password: 'Password1',
-                })
+            const response = await loginUser({
+                email: 'login@example.com',
+                password: 'Password1',
+            })
                 .expect(200);
 
             expect(response.body.token).toBeDefined();
-            const decoded = jwt.verify(response.body.token, JWT_SECRET) as any;
+            const decoded = jwt.verify(response.body.token, JWT_SECRET) as JwtPayload;
             expect(decoded.email).toBe('login@example.com');
             expect(decoded.userId).toBeDefined();
         });
 
         it('should login successfully with padded/differently cased email', async () => {
-            const response = await request(app)
-                .post('/users/login')
-                .send({
-                    email: '  LOGIN@example.com  ',
-                    password: 'Password1',
-                })
+            const response = await loginUser({
+                email: '  LOGIN@example.com  ',
+                password: 'Password1',
+            })
                 .expect(200);
 
             expect(response.body.token).toBeDefined();
         });
 
         it('should return 401 for unknown email', async () => {
-            const response = await request(app)
-                .post('/users/login')
-                .send({
-                    email: 'unknown@example.com',
-                    password: 'Password1',
-                })
+            const response = await loginUser({
+                email: 'unknown@example.com',
+                password: 'Password1',
+            })
                 .expect(401);
 
             expect(response.body.error).toBe('Invalid credentials');
         });
 
         it('should return 401 for wrong password', async () => {
-            const response = await request(app)
-                .post('/users/login')
-                .send({
-                    email: 'login@example.com',
-                    password: 'WrongPassword1',
-                })
+            const response = await loginUser({
+                email: 'login@example.com',
+                password: 'WrongPassword1',
+            })
                 .expect(401);
 
             expect(response.body.error).toBe('Invalid credentials');
@@ -234,24 +232,20 @@ describe('Integration Tests (README endpoints)', () => {
         let userId: string;
 
         beforeEach(async () => {
-            const regResponse = await request(app)
-                .post('/users/register')
-                .send({
-                    email: 'profile@example.com',
-                    password: 'Password1',
-                    firstName: 'Jane',
-                    lastName: 'Doe',
-                })
+            const regResponse = await registerUser({
+                email: 'profile@example.com',
+                password: 'Password1',
+                firstName: 'Jane',
+                lastName: 'Doe',
+            })
                 .expect(201);
             
             userId = regResponse.body.id;
 
-            const loginResponse = await request(app)
-                .post('/users/login')
-                .send({
-                    email: 'profile@example.com',
-                    password: 'Password1',
-                })
+            const loginResponse = await loginUser({
+                email: 'profile@example.com',
+                password: 'Password1',
+            })
                 .expect(200);
             
             token = loginResponse.body.token;
@@ -294,10 +288,8 @@ describe('Integration Tests (README endpoints)', () => {
             const expiredToken = jwt.sign(
                 { userId, email: 'profile@example.com' },
                 JWT_SECRET,
-                { expiresIn: '0s' }
+                { expiresIn: '-1s' }
             );
-            // Wait a bit to ensure it's expired
-            await new Promise(resolve => setTimeout(resolve, 100));
 
             const response = await request(app)
                 .get('/users/profile')
@@ -345,22 +337,18 @@ describe('Integration Tests (README endpoints)', () => {
         let token: string;
 
         beforeEach(async () => {
-            await request(app)
-                .post('/users/register')
-                .send({
-                    email: 'update@example.com',
-                    password: 'Password1',
-                    firstName: 'Original',
-                    lastName: 'Name',
-                })
+            await registerUser({
+                email: 'update@example.com',
+                password: 'Password1',
+                firstName: 'Original',
+                lastName: 'Name',
+            })
                 .expect(201);
 
-            const loginResponse = await request(app)
-                .post('/users/login')
-                .send({
-                    email: 'update@example.com',
-                    password: 'Password1',
-                })
+            const loginResponse = await loginUser({
+                email: 'update@example.com',
+                password: 'Password1',
+            })
                 .expect(200);
             
             token = loginResponse.body.token;

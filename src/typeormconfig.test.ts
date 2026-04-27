@@ -23,7 +23,7 @@ describe('typeormconfig', () => {
             
             const dataSource = await getDataSource();
             expect(dataSource.options.type).toBe('sqlite');
-            expect((dataSource.options as any).database).toBe('database.sqlite');
+            expect((dataSource.options as { database: string }).database).toBe('database.sqlite');
         });
 
         it('should use provided DATABASE_NAME for sqlite', async () => {
@@ -32,7 +32,7 @@ describe('typeormconfig', () => {
             
             const dataSource = await getDataSource();
             expect(dataSource.options.type).toBe('sqlite');
-            expect((dataSource.options as any).database).toBe('test.sqlite');
+            expect((dataSource.options as { database: string }).database).toBe('test.sqlite');
         });
     });
 
@@ -46,7 +46,7 @@ describe('typeormconfig', () => {
             
             const dataSource = await getDataSource();
             expect(dataSource.options.type).toBe('postgres');
-            const opts = dataSource.options as any;
+            const opts = dataSource.options as unknown as Record<string, unknown>;
             expect(opts.host).toBe('localhost');
             expect(opts.database).toBe('mydb');
             expect(opts.username).toBe('user');
@@ -78,7 +78,7 @@ describe('typeormconfig', () => {
             (SSMClient.prototype.send as jest.Mock).mockImplementation(mockSend);
 
             const dataSource = await getDataSource();
-            const opts = dataSource.options as any;
+            const opts = dataSource.options as unknown as Record<string, unknown>;
             expect(opts.type).toBe('postgres');
             expect(opts.host).toBe('ssm-host');
             expect(opts.database).toBe('ssm-db');

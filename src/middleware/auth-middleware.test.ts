@@ -62,14 +62,16 @@ function makeMockRes(): { res: Partial<Response>; statusCode: number | undefined
 
 describe('authMiddleware', () => {
     let next: jest.MockedFunction<NextFunction>;
+    let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
         next = jest.fn();
+        originalEnv = { ...process.env };
         process.env.JWT_SECRET = TEST_SECRET;
     });
 
     afterEach(() => {
-        delete process.env.JWT_SECRET;
+        process.env = originalEnv;
         jest.clearAllMocks();
     });
 
@@ -84,9 +86,11 @@ describe('authMiddleware', () => {
             authMiddleware(req as Request, res as Response, next);
 
             expect(next).toHaveBeenCalledTimes(1);
-            expect(res.locals!.user).toMatchObject({
-                userId: 'user-uuid-1',
-                email: 'alice@example.com',
+            expect(res.locals).toMatchObject({
+                user: {
+                    userId: 'user-uuid-1',
+                    email: 'alice@example.com',
+                }
             });
             expect(res.status).not.toHaveBeenCalled();
         });

@@ -6,6 +6,7 @@ import { UserRepository } from '../repositories/user-repository';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
+import { JwtPayload } from '../middleware/auth-middleware';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -59,6 +60,7 @@ describe('UserService', () => {
     let repo: jest.Mocked<UserRepository>;
     let passwordManager: jest.Mocked<PasswordManagerService>;
     let service: UserServiceImpl;
+    let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
         repo = makeMockRepository();
@@ -66,13 +68,13 @@ describe('UserService', () => {
         service = new UserServiceImpl(repo, passwordManager);
 
         // Provide JWT env vars for tests that call authenticate
+        originalEnv = { ...process.env };
         process.env.JWT_SECRET = 'test-secret';
         process.env.JWT_EXPIRES_IN = '1h';
     });
 
     afterEach(() => {
-        delete process.env.JWT_SECRET;
-        delete process.env.JWT_EXPIRES_IN;
+        process.env = originalEnv;
         jest.clearAllMocks();
     });
 
@@ -115,7 +117,7 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(null);
 
             // But create fails with a unique constraint error (e.g., Postgres 23505)
-            const dbError: any = new Error('duplicate key value violates unique constraint "UQ_users_email"');
+            const dbError = new Error('duplicate key value violates unique constraint "UQ_users_email"') as Error & { code?: string };
             dbError.code = '23505';
             dbError.name = 'QueryFailedError';
             repo.create.mockRejectedValue(dbError);
@@ -129,7 +131,7 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(null);
 
             // But create fails with a SQLite unique constraint error
-            const dbError: any = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.email');
+            const dbError = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.email') as Error & { code?: string; errno?: number };
             dbError.code = 'SQLITE_CONSTRAINT';
             dbError.errno = 19;
             dbError.name = 'QueryFailedError';
@@ -142,7 +144,7 @@ describe('UserService', () => {
         it('rethrows unrelated database errors', async () => {
             repo.findByEmail.mockResolvedValue(null);
 
-            const dbError: any = new Error('Connection lost');
+            const dbError = new Error('Connection lost') as Error & { code?: string };
             dbError.code = 'ECONNRESET';
             repo.create.mockRejectedValue(dbError);
 
@@ -152,7 +154,7 @@ describe('UserService', () => {
         it('rethrows unique constraint violations on other columns', async () => {
             repo.findByEmail.mockResolvedValue(null);
 
-            const dbError: any = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column');
+            const dbError = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column') as Error & { code?: string; errno?: number };
             dbError.code = 'SQLITE_CONSTRAINT';
             dbError.errno = 19;
             dbError.name = 'QueryFailedError';
@@ -249,11 +251,9 @@ describe('UserService', () => {
             expect(result).toHaveProperty('token');
             expect(typeof result.token).toBe('string');
 
-            const decoded = jwt.verify(result.token, secret) as any;
+            const decoded = jwt.verify(result.token, secret) as JwtPayload;
             expect(decoded.userId).toBe(mockUser.id);
             expect(decoded.email).toBe(mockUser.email);
-
-            delete process.env.JWT_SECRET;
         });
 
         it('throws UnauthorizedError when the email is not found', async () => {
