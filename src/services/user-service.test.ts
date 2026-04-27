@@ -110,6 +110,58 @@ describe('UserService', () => {
             await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
         });
 
+        it('throws ConflictError when a race condition occurs (DB unique constraint violation)', async () => {
+            // Pre-check passes
+            repo.findByEmail.mockResolvedValue(null);
+
+            // But create fails with a unique constraint error (e.g., Postgres 23505)
+            const dbError: any = new Error('duplicate key value violates unique constraint "UQ_users_email"');
+            dbError.code = '23505';
+            dbError.name = 'QueryFailedError';
+            repo.create.mockRejectedValue(dbError);
+
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(ConflictError);
+            await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
+        });
+
+        it('throws ConflictError when a race condition occurs (SQLite UNIQUE constraint failed)', async () => {
+            // Pre-check passes
+            repo.findByEmail.mockResolvedValue(null);
+
+            // But create fails with a SQLite unique constraint error
+            const dbError: any = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.email');
+            dbError.code = 'SQLITE_CONSTRAINT';
+            dbError.errno = 19;
+            dbError.name = 'QueryFailedError';
+            repo.create.mockRejectedValue(dbError);
+
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(ConflictError);
+            await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
+        });
+
+        it('rethrows unrelated database errors', async () => {
+            repo.findByEmail.mockResolvedValue(null);
+
+            const dbError: any = new Error('Connection lost');
+            dbError.code = 'ECONNRESET';
+            repo.create.mockRejectedValue(dbError);
+
+            await expect(service.register(makeRegisterDto())).rejects.toThrow('Connection lost');
+        });
+
+        it('rethrows unique constraint violations on other columns', async () => {
+            repo.findByEmail.mockResolvedValue(null);
+
+            const dbError: any = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column');
+            dbError.code = 'SQLITE_CONSTRAINT';
+            dbError.errno = 19;
+            dbError.name = 'QueryFailedError';
+            repo.create.mockRejectedValue(dbError);
+
+            await expect(service.register(makeRegisterDto())).rejects.toThrow('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column');
+            await expect(service.register(makeRegisterDto())).rejects.not.toThrow(ConflictError);
+        });
+
         it('throws BadRequestError for an invalid email format', async () => {
             await expect(
                 service.register(makeRegisterDto({ email: 'not-an-email' })),

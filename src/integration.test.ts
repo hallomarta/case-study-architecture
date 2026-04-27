@@ -91,6 +91,24 @@ describe('Integration Tests (README endpoints)', () => {
             expect(response.body.error).toBe('Email already in use');
         });
 
+        it('should return 409 when a race condition occurs (database-level duplicate handling)', async () => {
+            await request(app).post('/users/register').send(validRegistration).expect(201);
+
+            // Force findByEmail to return null even though the user exists,
+            // simulating a race condition where the pre-check passes.
+            const findByEmailSpy = jest.spyOn(userRepository, 'findByEmail').mockResolvedValueOnce(null);
+
+            const response = await request(app)
+                .post('/users/register')
+                .send(validRegistration)
+                .expect(409);
+
+            expect(response.body.error).toBe('Email already in use');
+            expect(findByEmailSpy).toHaveBeenCalled();
+
+            findByEmailSpy.mockRestore();
+        });
+
         it('should return 400 for validation failures', async () => {
             const invalidRegistrations = [
                 { data: { ...validRegistration, email: 'not-an-email' }, error: 'A valid email address is required' },

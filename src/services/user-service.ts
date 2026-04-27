@@ -129,14 +129,37 @@ export class UserServiceImpl implements UserService {
 
         const hashedPassword = await this.passwordManager.toHash(password);
 
-        const user = await this.userRepository.create({
-            email,
-            password: hashedPassword,
-            firstName,
-            lastName,
-        });
+        try {
+            const user = await this.userRepository.create({
+                email,
+                password: hashedPassword,
+                firstName,
+                lastName,
+            });
 
-        return toProfileDto(user);
+            return toProfileDto(user);
+        } catch (error: any) {
+            // Postgres unique constraint violation: 23505
+            // SQLite unique constraint violation: SQLITE_CONSTRAINT (errno 19)
+            const isUniqueViolation =
+                error.code === '23505' || error.code === 'SQLITE_CONSTRAINT' || error.errno === 19;
+
+            if (isUniqueViolation) {
+                // Confirm it's the email constraint if metadata is available
+                const message = (error.message || '').toLowerCase();
+                const detail = (error.detail || '').toLowerCase();
+                const constraint = (error.constraint || '').toLowerCase();
+
+                if (
+                    message.includes('email') ||
+                    detail.includes('email') ||
+                    constraint.includes('email')
+                ) {
+                    throw new ConflictError('Email already in use');
+                }
+            }
+            throw error;
+        }
     }
 
     async authenticate(email: string, password: string): Promise<{ token: string }> {
