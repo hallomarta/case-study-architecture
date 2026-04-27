@@ -4,27 +4,27 @@ import { User } from './user';
 @Entity({ name: 'refresh_tokens' })
 export class RefreshToken {
     @PrimaryGeneratedColumn('uuid')
-    id: string;
+        id: string;
 
     @Column()
-    userId: string;
+        userId: string;
 
     @ManyToOne(() => User, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'userId' })
-    user: User;
+        user: User;
 
     @Column()
-    tokenHash: string;
+        tokenHash: string;
 
     @Column()
-    expiresAt: Date;
+        expiresAt: Date;
 
     @CreateDateColumn()
-    createdAt: Date;
+        createdAt: Date;
 
     @Column({ nullable: true })
-    revokedAt?: Date;
+        revokedAt?: Date;
 
     @Column({ nullable: true })
-    replacedByTokenId?: string;
+        replacedByTokenId?: string;
 }

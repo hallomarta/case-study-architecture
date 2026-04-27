@@ -14,6 +14,10 @@ Your task is to build a fully functional user authentication service using the p
 - **Estimated time:** 3-4 hours
 - Focus on code quality over feature completeness
 
+### 📚 API Documentation
+Once the server is running, you can access the interactive API documentation (Swagger UI) at:
+`http://localhost:9000/docs`
+
 ---
 
 ## 🎯 Requirements
