@@ -5,11 +5,11 @@
   - [x] 1.2 Verify the app exposes `POST /users/register`, `POST /users/login`, `GET /users/profile`, and `PUT /users/profile`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 2. Extract reusable Express app construction
-  - [ ] 2.1 Create `src/app.ts` with a `createApp(userController: UserController)` factory
-  - [ ] 2.2 Move JSON middleware and `/users` route mounting into the app factory
-  - [ ] 2.3 Update `src/index.ts` to initialise runtime dependencies, call `createApp`, and then call `listen`
-  - [ ] 2.4 Ensure importing `src/app.ts` does not initialise the database or open a network listener
+- [x] 2. Extract reusable Express app construction
+  - [x] 2.1 Create `src/app.ts` with a `createApp(userController: UserController)` factory
+  - [x] 2.2 Move JSON middleware and `/users` route mounting into the app factory
+  - [x] 2.3 Update `src/index.ts` to initialise runtime dependencies, call `createApp`, and then call `listen`
+  - [x] 2.4 Ensure importing `src/app.ts` does not initialise the database or open a network listener
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
 - [ ] 3. Replace custom JWT helpers with `jsonwebtoken`

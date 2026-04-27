@@ -3,14 +3,12 @@ import 'reflect-metadata';
 import dotenv from 'dotenv';
 dotenv.config();
 
-import express from 'express';
-import { json } from 'body-parser';
-
 import { getDataSource } from './typeormconfig';
 import { diContainer } from '../inversify.config';
 import { TYPES } from './lib';
 import { UserService } from './services';
 import { UserController } from './controllers';
+import { createApp } from './app';
 
 (async () => {
     try {
@@ -23,12 +21,8 @@ import { UserController } from './controllers';
         const userService = diContainer.get<UserService>(TYPES.UserService);
         const userController = new UserController(userService);
 
-        // Create plain Express app (Inversify is decoupled from Express routing)
-        const app = express();
-        app.use(json());
-
-        // Mount user router
-        app.use('/users', userController.router);
+        // Create Express app using factory
+        const app = createApp(userController);
 
         const PORT = process.env.PORT || 9000;
 
