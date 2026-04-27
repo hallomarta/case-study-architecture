@@ -15,7 +15,9 @@ export const loginRateLimiter = rateLimit({
     // The key is a combination of IP and normalized email to prevent targeted brute-force
     // and also general brute-force from the same IP.
     keyGenerator: (req: Request) => {
-        const email = req.body?.email ? normalizeEmail(req.body.email) : 'anonymous';
+        const email = req.body?.email
+            ? normalizeEmail(req.body.email)
+            : 'anonymous';
         return `${req.ip}_${email}`;
     },
     // Only count failed attempts (status code >= 400)

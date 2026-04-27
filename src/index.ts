@@ -40,7 +40,7 @@ if (require.main === module) {
                 console.log(`Server listening on port ${PORT}`);
             });
         })
-        .catch((err) => {
+        .catch(err => {
             console.error('Fatal error during startup:');
             console.error(err);
             process.exit(1);

@@ -12,10 +12,14 @@ describe('bootstrap', () => {
 
     it('should throw an error if database initialization fails', async () => {
         const mockDataSource = {
-            initialize: jest.fn().mockRejectedValue(new Error('DB Init Failed')),
+            initialize: jest
+                .fn()
+                .mockRejectedValue(new Error('DB Init Failed')),
         } as unknown as DataSource;
 
-        (typeormConfig.getDataSource as jest.Mock).mockResolvedValue(mockDataSource);
+        (typeormConfig.getDataSource as jest.Mock).mockResolvedValue(
+            mockDataSource
+        );
 
         await expect(bootstrap()).rejects.toThrow('DB Init Failed');
     });
@@ -27,7 +31,9 @@ describe('bootstrap', () => {
             getRepository: jest.fn().mockReturnValue({}),
         } as unknown as DataSource;
 
-        (typeormConfig.getDataSource as jest.Mock).mockResolvedValue(mockDataSource);
+        (typeormConfig.getDataSource as jest.Mock).mockResolvedValue(
+            mockDataSource
+        );
 
         const result = await bootstrap();
         expect(result).toHaveProperty('app');

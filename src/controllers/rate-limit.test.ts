@@ -50,12 +50,12 @@ describe('Login Rate Limiting', () => {
             refreshTokenRepo,
             passwordResetTokenRepo,
             delivery,
-            passwordManager,
+            passwordManager
         );
         const controller = new UserController(userService);
-        
+
         // We use the app created with the controller which uses the loginRateLimiter middleware.
-        // Note: Since LOGIN_RATE_LIMIT_MAX_ATTEMPTS might be set in the environment, 
+        // Note: Since LOGIN_RATE_LIMIT_MAX_ATTEMPTS might be set in the environment,
         // we'll just make enough requests to exceed it if we need to.
         // For these tests to be reliable, we use unique emails.
         app = createApp(controller);
@@ -77,7 +77,10 @@ describe('Login Rate Limiting', () => {
         repo.findByEmail.mockResolvedValue(null); // Force 401
 
         // Get the limit from env or default to 10
-        const limit = parseInt(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10', 10);
+        const limit = parseInt(
+            process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10',
+            10
+        );
 
         // Make 'limit' failed attempts
         for (let i = 0; i < limit; i++) {
@@ -95,16 +98,25 @@ describe('Login Rate Limiting', () => {
         });
 
         expect(res.status).toBe(429);
-        expect(res.body.error).toBe('Too many login attempts, please try again later.');
+        expect(res.body.error).toBe(
+            'Too many login attempts, please try again later.'
+        );
     });
 
     it('does not throttle successful login attempts', async () => {
         const email = `success-${Date.now()}@example.com`;
         const password = 'Password1';
         const hash = await passwordManager.toHash(password);
-        repo.findByEmail.mockResolvedValue({ id: '1', email, password: hash } as User);
+        repo.findByEmail.mockResolvedValue({
+            id: '1',
+            email,
+            password: hash,
+        } as User);
 
-        const limit = parseInt(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10', 10);
+        const limit = parseInt(
+            process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10',
+            10
+        );
 
         // Make more than 'limit' successful attempts
         for (let i = 0; i < limit + 1; i++) {
@@ -121,19 +133,28 @@ describe('Login Rate Limiting', () => {
         const email2 = `user2-${Date.now()}@example.com`;
         repo.findByEmail.mockResolvedValue(null);
 
-        const limit = parseInt(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10', 10);
+        const limit = parseInt(
+            process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10',
+            10
+        );
 
         // Exhaust limit for email1
         for (let i = 0; i < limit; i++) {
-            await request(app).post('/users/login').send({ email: email1, password: 'P' });
+            await request(app)
+                .post('/users/login')
+                .send({ email: email1, password: 'P' });
         }
-        
+
         // Next for email1 is throttled
-        let res = await request(app).post('/users/login').send({ email: email1, password: 'P' });
+        let res = await request(app)
+            .post('/users/login')
+            .send({ email: email1, password: 'P' });
         expect(res.status).toBe(429);
 
         // First for email2 (same IP) is NOT throttled
-        res = await request(app).post('/users/login').send({ email: email2, password: 'P' });
+        res = await request(app)
+            .post('/users/login')
+            .send({ email: email2, password: 'P' });
         expect(res.status).toBe(401);
     });
 
@@ -142,17 +163,22 @@ describe('Login Rate Limiting', () => {
         repo.findByEmail.mockResolvedValue(null);
         repo.create.mockResolvedValue({ id: '1', email } as User);
 
-        const limit = parseInt(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10', 10);
+        const limit = parseInt(
+            process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10',
+            10
+        );
 
         // Even if we have many "login-like" registrations (not really a thing, but let's say we call it many times)
         // It shouldn't be affected by the login rate limiter.
         for (let i = 0; i < limit + 1; i++) {
-            const res = await request(app).post('/users/register').send({
-                email: `new-${i}-${email}`,
-                password: 'Password1',
-                firstName: 'A',
-                lastName: 'B',
-            });
+            const res = await request(app)
+                .post('/users/register')
+                .send({
+                    email: `new-${i}-${email}`,
+                    password: 'Password1',
+                    firstName: 'A',
+                    lastName: 'B',
+                });
             expect(res.status).toBe(201);
         }
     });

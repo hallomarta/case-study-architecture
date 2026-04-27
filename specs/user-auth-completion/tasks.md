@@ -1,11 +1,13 @@
 # Implementation Plan
 
 - [x] 1. Align production routes with README
+
   - [x] 1.1 Change the production user route mount from `/partner-app/api/users` to `/users`
   - [x] 1.2 Verify the app exposes `POST /users/register`, `POST /users/login`, `GET /users/profile`, and `PUT /users/profile`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
 - [x] 2. Extract reusable Express app construction
+
   - [x] 2.1 Create `src/app.ts` with a `createApp(userController: UserController)` factory
   - [x] 2.2 Move JSON middleware and `/users` route mounting into the app factory
   - [x] 2.3 Update `src/index.ts` to initialise runtime dependencies, call `createApp`, and then call `listen`
@@ -13,6 +15,7 @@
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
 - [x] 3. Replace custom JWT helpers with `jsonwebtoken`
+
   - [x] 3.1 Add `jsonwebtoken` and `@types/jsonwebtoken` if missing
   - [x] 3.2 Update `UserServiceImpl.authenticate` to sign JWTs with `jsonwebtoken`
   - [x] 3.3 Include `userId` and `email` claims in the signed token
@@ -23,6 +26,7 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
 
 - [x] 4. Tighten profile update validation
+
   - [x] 4.1 Require at least one of `firstName` or `lastName` in `PUT /users/profile`
   - [x] 4.2 Reject non-string `firstName` values with HTTP 400
   - [x] 4.3 Reject non-string `lastName` values with HTTP 400
@@ -32,6 +36,7 @@
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
 - [x] 5. Add real integration tests for the README endpoints
+
   - [x] 5.1 Build integration tests with Supertest against `createApp`
   - [x] 5.2 Use a real test `DataSource` and real `UserRepositoryImpl`
   - [x] 5.3 Use real `UserServiceImpl`, `PasswordManagerServiceImpl`, and `UserController`
@@ -47,6 +52,7 @@
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10_
 
 - [x] 6. Update existing tests impacted by route and JWT changes
+
   - [x] 6.1 Update controller tests to use `/users` only if they remain in the suite
   - [x] 6.2 Remove or rewrite tests that duplicate custom JWT signing helpers unnecessarily
   - [x] 6.3 Fix lint warnings in `src/middleware/auth-middleware.test.ts`

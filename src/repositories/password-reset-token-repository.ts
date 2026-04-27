@@ -16,19 +16,25 @@ export interface PasswordResetTokenRepository {
 }
 
 @injectable()
-export class PasswordResetTokenRepositoryImpl implements PasswordResetTokenRepository {
+export class PasswordResetTokenRepositoryImpl
+    implements PasswordResetTokenRepository
+{
     private readonly repo: Repository<PasswordResetToken>;
 
     constructor(@inject(TYPES.DB) dataSource: DataSource) {
         this.repo = dataSource.getRepository(PasswordResetToken);
     }
 
-    async create(data: CreatePasswordResetTokenDto): Promise<PasswordResetToken> {
+    async create(
+        data: CreatePasswordResetTokenDto
+    ): Promise<PasswordResetToken> {
         const token = this.repo.create(data);
         return this.repo.save(token);
     }
 
-    async findByTokenHash(tokenHash: string): Promise<PasswordResetToken | null> {
+    async findByTokenHash(
+        tokenHash: string
+    ): Promise<PasswordResetToken | null> {
         return this.repo.findOne({ where: { tokenHash }, relations: ['user'] });
     }
 

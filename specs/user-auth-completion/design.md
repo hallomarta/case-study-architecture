@@ -18,12 +18,12 @@ app.use('/users', userController.router);
 
 This makes the public endpoints:
 
-| Method | Path | Auth |
-|---|---|---|
-| POST | `/users/register` | Public |
-| POST | `/users/login` | Public |
-| GET | `/users/profile` | JWT |
-| PUT | `/users/profile` | JWT |
+| Method | Path              | Auth   |
+| ------ | ----------------- | ------ |
+| POST   | `/users/register` | Public |
+| POST   | `/users/login`    | Public |
+| GET    | `/users/profile`  | JWT    |
+| PUT    | `/users/profile`  | JWT    |
 
 The previous `/partner-app/api/users` mount path is removed for this case-study deliverable because it conflicts with `README.md`.
 
@@ -39,10 +39,10 @@ import { json } from 'body-parser';
 import { UserController } from './controllers';
 
 export function createApp(userController: UserController) {
-    const app = express();
-    app.use(json());
-    app.use('/users', userController.router);
-    return app;
+  const app = express();
+  app.use(json());
+  app.use('/users', userController.router);
+  return app;
 }
 ```
 
@@ -66,11 +66,11 @@ The integration tests should use the same app factory and real implementation cl
 
 ```typescript
 const dataSource = new DataSource({
-    type: 'sqlite',
-    database: ':memory:',
-    dropSchema: true,
-    synchronize: true,
-    entities: [User],
+  type: 'sqlite',
+  database: ':memory:',
+  dropSchema: true,
+  synchronize: true,
+  entities: [User],
 });
 
 await dataSource.initialize();
@@ -105,11 +105,9 @@ yarn add -D @types/jsonwebtoken
 `UserServiceImpl.authenticate` signs tokens through `jwt.sign`.
 
 ```typescript
-jwt.sign(
-    { userId: user.id, email: user.email },
-    jwtSecret,
-    { expiresIn: process.env.JWT_EXPIRES_IN ?? '1h' },
-);
+jwt.sign({ userId: user.id, email: user.email }, jwtSecret, {
+  expiresIn: process.env.JWT_EXPIRES_IN ?? '1h',
+});
 ```
 
 If `JWT_SECRET` is missing, keep failing closed. The current behavior of surfacing a server error during login is acceptable unless a later refinement spec defines environment validation.

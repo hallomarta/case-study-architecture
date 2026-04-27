@@ -22,7 +22,9 @@ function makeUser(overrides: Partial<User> = {}): User {
     return Object.assign(user, overrides);
 }
 
-function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocked<UserRepository> {
+function makeMockRepository(
+    overrides: Partial<UserRepository> = {}
+): jest.Mocked<UserRepository> {
     return {
         findByEmail: jest.fn().mockResolvedValue(null),
         findById: jest.fn().mockResolvedValue(null),
@@ -34,7 +36,7 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
 }
 
 function makeMockPasswordManager(
-    overrides: Partial<PasswordManagerService> = {},
+    overrides: Partial<PasswordManagerService> = {}
 ): jest.Mocked<PasswordManagerService> {
     return {
         toHash: jest.fn().mockResolvedValue('salt.hash'),
@@ -44,7 +46,7 @@ function makeMockPasswordManager(
 }
 
 function makeMockRefreshTokenRepository(
-    overrides: Partial<RefreshTokenRepository> = {},
+    overrides: Partial<RefreshTokenRepository> = {}
 ): jest.Mocked<RefreshTokenRepository> {
     return {
         create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
@@ -56,7 +58,7 @@ function makeMockRefreshTokenRepository(
 }
 
 function makeMockPasswordResetTokenRepository(
-    overrides: Partial<PasswordResetTokenRepository> = {},
+    overrides: Partial<PasswordResetTokenRepository> = {}
 ): jest.Mocked<PasswordResetTokenRepository> {
     return {
         create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
@@ -86,7 +88,7 @@ describe('UserService - Refresh Token Validation', () => {
             refreshTokenRepo,
             passwordResetTokenRepo,
             delivery,
-            passwordManager,
+            passwordManager
         );
 
         originalEnv = { ...process.env };
@@ -109,8 +111,12 @@ describe('UserService - Refresh Token Validation', () => {
             createdAt: new Date(),
         } as RefreshToken);
 
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 
     it('throws UnauthorizedError for a signed refresh token with empty userId', async () => {
@@ -123,8 +129,12 @@ describe('UserService - Refresh Token Validation', () => {
             createdAt: new Date(),
         } as RefreshToken);
 
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 
     it('throws UnauthorizedError for a signed refresh token with non-string userId', async () => {
@@ -137,13 +147,20 @@ describe('UserService - Refresh Token Validation', () => {
             createdAt: new Date(),
         } as RefreshToken);
 
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 
     it('throws UnauthorizedError when decoded userId does not match storedToken userId', async () => {
         const mockUser = makeUser();
-        const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'some-jti' }, refreshSecret);
+        const refreshToken = jwt.sign(
+            { userId: mockUser.id, jti: 'some-jti' },
+            refreshSecret
+        );
 
         refreshTokenRepo.findByTokenHash.mockResolvedValue({
             id: 'rt-id',
@@ -153,25 +170,50 @@ describe('UserService - Refresh Token Validation', () => {
             createdAt: new Date(),
         } as RefreshToken);
 
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 
     it('throws UnauthorizedError for a signed refresh token with no jti', async () => {
-        const refreshToken = jwt.sign({ userId: 'some-user-id' }, refreshSecret);
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        const refreshToken = jwt.sign(
+            { userId: 'some-user-id' },
+            refreshSecret
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 
     it('throws UnauthorizedError for a signed refresh token with empty jti', async () => {
-        const refreshToken = jwt.sign({ userId: 'some-user-id', jti: '' }, refreshSecret);
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        const refreshToken = jwt.sign(
+            { userId: 'some-user-id', jti: '' },
+            refreshSecret
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 
     it('throws UnauthorizedError for a signed refresh token with non-string jti', async () => {
-        const refreshToken = jwt.sign({ userId: 'some-user-id', jti: 123 }, refreshSecret);
-        await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
-        await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
+        const refreshToken = jwt.sign(
+            { userId: 'some-user-id', jti: 123 },
+            refreshSecret
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            UnauthorizedError
+        );
+        await expect(service.refresh(refreshToken)).rejects.toThrow(
+            'Invalid refresh token'
+        );
     });
 });

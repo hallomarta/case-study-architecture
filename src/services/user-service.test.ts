@@ -1,7 +1,11 @@
 import 'reflect-metadata';
 import jwt from 'jsonwebtoken';
 
-import { UserServiceImpl, RegisterUserDto, UpdateProfileDto } from './user-service';
+import {
+    UserServiceImpl,
+    RegisterUserDto,
+    UpdateProfileDto,
+} from './user-service';
 import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
@@ -10,7 +14,12 @@ import { PasswordResetTokenDelivery } from './password-reset-token-delivery';
 import { User } from '../entities/user';
 import { RefreshToken } from '../entities/refresh-token';
 import { PasswordResetToken } from '../entities/password-reset-token';
-import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
+import {
+    BadRequestError,
+    ConflictError,
+    UnauthorizedError,
+    NotFoundError,
+} from '../lib/errors';
 import { JwtPayload } from '../middleware/auth-middleware';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -27,7 +36,9 @@ function makeUser(overrides: Partial<User> = {}): User {
     return Object.assign(user, overrides);
 }
 
-function makeRegisterDto(overrides: Partial<RegisterUserDto> = {}): RegisterUserDto {
+function makeRegisterDto(
+    overrides: Partial<RegisterUserDto> = {}
+): RegisterUserDto {
     return {
         email: 'alice@example.com',
         password: 'Password1',
@@ -39,7 +50,9 @@ function makeRegisterDto(overrides: Partial<RegisterUserDto> = {}): RegisterUser
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocked<UserRepository> {
+function makeMockRepository(
+    overrides: Partial<UserRepository> = {}
+): jest.Mocked<UserRepository> {
     return {
         findByEmail: jest.fn().mockResolvedValue(null),
         findById: jest.fn().mockResolvedValue(null),
@@ -51,7 +64,7 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
 }
 
 function makeMockPasswordManager(
-    overrides: Partial<PasswordManagerService> = {},
+    overrides: Partial<PasswordManagerService> = {}
 ): jest.Mocked<PasswordManagerService> {
     return {
         toHash: jest.fn().mockResolvedValue('salt.hash'),
@@ -61,7 +74,7 @@ function makeMockPasswordManager(
 }
 
 function makeMockRefreshTokenRepository(
-    overrides: Partial<RefreshTokenRepository> = {},
+    overrides: Partial<RefreshTokenRepository> = {}
 ): jest.Mocked<RefreshTokenRepository> {
     return {
         create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
@@ -73,7 +86,7 @@ function makeMockRefreshTokenRepository(
 }
 
 function makeMockPasswordResetTokenRepository(
-    overrides: Partial<PasswordResetTokenRepository> = {},
+    overrides: Partial<PasswordResetTokenRepository> = {}
 ): jest.Mocked<PasswordResetTokenRepository> {
     return {
         create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
@@ -84,7 +97,7 @@ function makeMockPasswordResetTokenRepository(
 }
 
 function makeMockPasswordResetTokenDelivery(
-    overrides: Partial<PasswordResetTokenDelivery> = {},
+    overrides: Partial<PasswordResetTokenDelivery> = {}
 ): jest.Mocked<PasswordResetTokenDelivery> {
     return {
         sendResetToken: jest.fn().mockResolvedValue(undefined),
@@ -114,7 +127,7 @@ describe('UserService', () => {
             refreshTokenRepo,
             passwordResetTokenRepo,
             passwordResetTokenDelivery,
-            passwordManager,
+            passwordManager
         );
 
         // Provide JWT env vars for tests that call authenticate
@@ -154,14 +167,20 @@ describe('UserService', () => {
                 createdAt: expect.any(Date),
                 updatedAt: expect.any(Date),
             });
-            expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+            expect(
+                (result as unknown as Record<string, unknown>).password
+            ).toBeUndefined();
         });
 
         it('throws ConflictError when the email is already registered', async () => {
             repo.findByEmail.mockResolvedValue(makeUser());
 
-            await expect(service.register(makeRegisterDto())).rejects.toThrow(ConflictError);
-            await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                ConflictError
+            );
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                'Email already in use'
+            );
         });
 
         it('throws ConflictError when a race condition occurs (DB unique constraint violation)', async () => {
@@ -169,13 +188,19 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(null);
 
             // But create fails with a unique constraint error (e.g., Postgres 23505)
-            const dbError = new Error('duplicate key value violates unique constraint "UQ_users_email"') as Error & { code?: string };
+            const dbError = new Error(
+                'duplicate key value violates unique constraint "UQ_users_email"'
+            ) as Error & { code?: string };
             dbError.code = '23505';
             dbError.name = 'QueryFailedError';
             repo.create.mockRejectedValue(dbError);
 
-            await expect(service.register(makeRegisterDto())).rejects.toThrow(ConflictError);
-            await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                ConflictError
+            );
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                'Email already in use'
+            );
         });
 
         it('throws ConflictError when a race condition occurs (SQLite UNIQUE constraint failed)', async () => {
@@ -183,90 +208,106 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(null);
 
             // But create fails with a SQLite unique constraint error
-            const dbError = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.email') as Error & { code?: string; errno?: number };
+            const dbError = new Error(
+                'SQLITE_CONSTRAINT: UNIQUE constraint failed: user.email'
+            ) as Error & { code?: string; errno?: number };
             dbError.code = 'SQLITE_CONSTRAINT';
             dbError.errno = 19;
             dbError.name = 'QueryFailedError';
             repo.create.mockRejectedValue(dbError);
 
-            await expect(service.register(makeRegisterDto())).rejects.toThrow(ConflictError);
-            await expect(service.register(makeRegisterDto())).rejects.toThrow('Email already in use');
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                ConflictError
+            );
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                'Email already in use'
+            );
         });
 
         it('rethrows unrelated database errors', async () => {
             repo.findByEmail.mockResolvedValue(null);
 
-            const dbError = new Error('Connection lost') as Error & { code?: string };
+            const dbError = new Error('Connection lost') as Error & {
+                code?: string;
+            };
             dbError.code = 'ECONNRESET';
             repo.create.mockRejectedValue(dbError);
 
-            await expect(service.register(makeRegisterDto())).rejects.toThrow('Connection lost');
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                'Connection lost'
+            );
         });
 
         it('rethrows unique constraint violations on other columns', async () => {
             repo.findByEmail.mockResolvedValue(null);
 
-            const dbError = new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column') as Error & { code?: string; errno?: number };
+            const dbError = new Error(
+                'SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column'
+            ) as Error & { code?: string; errno?: number };
             dbError.code = 'SQLITE_CONSTRAINT';
             dbError.errno = 19;
             dbError.name = 'QueryFailedError';
             repo.create.mockRejectedValue(dbError);
 
-            await expect(service.register(makeRegisterDto())).rejects.toThrow('SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column');
-            await expect(service.register(makeRegisterDto())).rejects.not.toThrow(ConflictError);
+            await expect(service.register(makeRegisterDto())).rejects.toThrow(
+                'SQLITE_CONSTRAINT: UNIQUE constraint failed: user.some_other_column'
+            );
+            await expect(
+                service.register(makeRegisterDto())
+            ).rejects.not.toThrow(ConflictError);
         });
 
         it('throws BadRequestError for an invalid email format', async () => {
             await expect(
-                service.register(makeRegisterDto({ email: 'not-an-email' })),
+                service.register(makeRegisterDto({ email: 'not-an-email' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when password is too short', async () => {
             await expect(
-                service.register(makeRegisterDto({ password: 'Ab1' })),
+                service.register(makeRegisterDto({ password: 'Ab1' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when password has no uppercase letter', async () => {
             await expect(
-                service.register(makeRegisterDto({ password: 'password1' })),
+                service.register(makeRegisterDto({ password: 'password1' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when password has no lowercase letter', async () => {
             await expect(
-                service.register(makeRegisterDto({ password: 'PASSWORD1' })),
+                service.register(makeRegisterDto({ password: 'PASSWORD1' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when password has no digit', async () => {
             await expect(
-                service.register(makeRegisterDto({ password: 'PasswordOnly' })),
+                service.register(makeRegisterDto({ password: 'PasswordOnly' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when firstName is missing', async () => {
             await expect(
-                service.register(makeRegisterDto({ firstName: '' })),
+                service.register(makeRegisterDto({ firstName: '' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when firstName is only whitespace', async () => {
             await expect(
-                service.register(makeRegisterDto({ firstName: '   ' })),
+                service.register(makeRegisterDto({ firstName: '   ' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when lastName is missing', async () => {
             await expect(
-                service.register(makeRegisterDto({ lastName: '' })),
+                service.register(makeRegisterDto({ lastName: '' }))
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when lastName is only whitespace', async () => {
             await expect(
-                service.register(makeRegisterDto({ lastName: ' \t ' })),
+                service.register(makeRegisterDto({ lastName: ' \t ' }))
             ).rejects.toThrow(BadRequestError);
         });
 
@@ -300,18 +341,30 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(mockUser);
             passwordManager.compare.mockResolvedValue(true);
 
-            const result = await service.authenticate('alice@example.com', 'Password1');
+            const result = await service.authenticate(
+                'alice@example.com',
+                'Password1'
+            );
 
             expect(result).toHaveProperty('accessToken');
             expect(result).toHaveProperty('refreshToken');
             expect(typeof result.accessToken).toBe('string');
             expect(typeof result.refreshToken).toBe('string');
 
-            const decoded = jwt.verify(result.accessToken, secret) as JwtPayload;
+            const decoded = jwt.verify(
+                result.accessToken,
+                secret
+            ) as JwtPayload;
             expect(decoded.userId).toBe(mockUser.id);
             expect(decoded.email).toBe(mockUser.email);
 
-            const decodedRefresh = jwt.verify(result.refreshToken, refreshSecret) as { userId: string; jti: string };
+            const decodedRefresh = jwt.verify(
+                result.refreshToken,
+                refreshSecret
+            ) as {
+                userId: string;
+                jti: string;
+            };
             expect(decodedRefresh.userId).toBe(mockUser.id);
             expect(decodedRefresh.jti).toBeDefined();
 
@@ -331,13 +384,25 @@ describe('UserService', () => {
             const now = 1714242660000;
             const dateSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
 
-            const result1 = await service.authenticate('alice@example.com', 'Password1');
-            const result2 = await service.authenticate('alice@example.com', 'Password1');
+            const result1 = await service.authenticate(
+                'alice@example.com',
+                'Password1'
+            );
+            const result2 = await service.authenticate(
+                'alice@example.com',
+                'Password1'
+            );
 
             expect(result1.refreshToken).not.toBe(result2.refreshToken);
 
-            const decoded1 = jwt.verify(result1.refreshToken, refreshSecret) as any;
-            const decoded2 = jwt.verify(result2.refreshToken, refreshSecret) as any;
+            const decoded1 = jwt.verify(
+                result1.refreshToken,
+                refreshSecret
+            ) as any;
+            const decoded2 = jwt.verify(
+                result2.refreshToken,
+                refreshSecret
+            ) as any;
 
             expect(decoded1.jti).toBeDefined();
             expect(decoded2.jti).toBeDefined();
@@ -350,7 +415,7 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(null);
 
             await expect(
-                service.authenticate('unknown@example.com', 'Password1'),
+                service.authenticate('unknown@example.com', 'Password1')
             ).rejects.toThrow(UnauthorizedError);
         });
 
@@ -359,7 +424,7 @@ describe('UserService', () => {
             passwordManager.compare.mockResolvedValue(false);
 
             await expect(
-                service.authenticate('alice@example.com', 'WrongPassword1'),
+                service.authenticate('alice@example.com', 'WrongPassword1')
             ).rejects.toThrow(UnauthorizedError);
         });
 
@@ -368,14 +433,16 @@ describe('UserService', () => {
 
             const error = await service
                 .authenticate('unknown@example.com', 'Password1')
-                .catch((e) => e);
+                .catch(e => e);
 
             expect(error).toBeInstanceOf(UnauthorizedError);
             expect(error.message).toBe('Invalid credentials');
         });
 
         it('normalizes email before authentication', async () => {
-            repo.findByEmail.mockResolvedValue(makeUser({ email: 'alice@example.com' }));
+            repo.findByEmail.mockResolvedValue(
+                makeUser({ email: 'alice@example.com' })
+            );
             passwordManager.compare.mockResolvedValue(true);
 
             await service.authenticate('  ALICE@example.com  ', 'Password1');
@@ -384,10 +451,12 @@ describe('UserService', () => {
         });
 
         it('throws BadRequestError when email or password is missing', async () => {
-            await expect(service.authenticate('', 'Password1')).rejects.toThrow(BadRequestError);
-            await expect(service.authenticate('alice@example.com', '')).rejects.toThrow(
-                BadRequestError,
+            await expect(service.authenticate('', 'Password1')).rejects.toThrow(
+                BadRequestError
             );
+            await expect(
+                service.authenticate('alice@example.com', '')
+            ).rejects.toThrow(BadRequestError);
         });
     });
 
@@ -397,7 +466,11 @@ describe('UserService', () => {
         it('returns new tokens for a valid refresh token', async () => {
             const refreshSecret = 'test-refresh-secret';
             const mockUser = makeUser();
-            const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'test-jti' }, refreshSecret, { expiresIn: '7d' });
+            const refreshToken = jwt.sign(
+                { userId: mockUser.id, jti: 'test-jti' },
+                refreshSecret,
+                { expiresIn: '7d' }
+            );
 
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',
@@ -417,13 +490,19 @@ describe('UserService', () => {
         });
 
         it('throws UnauthorizedError for an invalid refresh token', async () => {
-            await expect(service.refresh('invalid-token')).rejects.toThrow(UnauthorizedError);
+            await expect(service.refresh('invalid-token')).rejects.toThrow(
+                UnauthorizedError
+            );
         });
 
         it('throws UnauthorizedError if the refresh token is revoked', async () => {
             const refreshSecret = 'test-refresh-secret';
             const mockUser = makeUser();
-            const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'test-jti' }, refreshSecret, { expiresIn: '7d' });
+            const refreshToken = jwt.sign(
+                { userId: mockUser.id, jti: 'test-jti' },
+                refreshSecret,
+                { expiresIn: '7d' }
+            );
 
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',
@@ -434,7 +513,9 @@ describe('UserService', () => {
                 createdAt: new Date(),
             } as RefreshToken);
 
-            await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
+            await expect(service.refresh(refreshToken)).rejects.toThrow(
+                UnauthorizedError
+            );
         });
     });
 
@@ -474,14 +555,20 @@ describe('UserService', () => {
                 firstName: 'Alice',
                 lastName: 'Smith',
             });
-            expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+            expect(
+                (result as unknown as Record<string, unknown>).password
+            ).toBeUndefined();
         });
 
         it('throws NotFoundError when the user does not exist', async () => {
             repo.findById.mockResolvedValue(null);
 
-            await expect(service.getProfile('nonexistent-id')).rejects.toThrow(NotFoundError);
-            await expect(service.getProfile('nonexistent-id')).rejects.toThrow('User not found');
+            await expect(service.getProfile('nonexistent-id')).rejects.toThrow(
+                NotFoundError
+            );
+            await expect(service.getProfile('nonexistent-id')).rejects.toThrow(
+                'User not found'
+            );
         });
     });
 
@@ -493,9 +580,13 @@ describe('UserService', () => {
             repo.findById.mockResolvedValue(makeUser());
             repo.update.mockResolvedValue(updatedUser);
 
-            const result = await service.updateProfile('user-uuid-1', { firstName: 'Alicia' });
+            const result = await service.updateProfile('user-uuid-1', {
+                firstName: 'Alicia',
+            });
 
-            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', { firstName: 'Alicia' });
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', {
+                firstName: 'Alicia',
+            });
             expect(result.firstName).toBe('Alicia');
         });
 
@@ -504,18 +595,28 @@ describe('UserService', () => {
             repo.findById.mockResolvedValue(makeUser());
             repo.update.mockResolvedValue(updatedUser);
 
-            const result = await service.updateProfile('user-uuid-1', { lastName: 'Jones' });
+            const result = await service.updateProfile('user-uuid-1', {
+                lastName: 'Jones',
+            });
 
-            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', { lastName: 'Jones' });
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', {
+                lastName: 'Jones',
+            });
             expect(result.lastName).toBe('Jones');
         });
 
         it('updates both firstName and lastName', async () => {
-            const updatedUser = makeUser({ firstName: 'Alicia', lastName: 'Jones' });
+            const updatedUser = makeUser({
+                firstName: 'Alicia',
+                lastName: 'Jones',
+            });
             repo.findById.mockResolvedValue(makeUser());
             repo.update.mockResolvedValue(updatedUser);
 
-            const dto: UpdateProfileDto = { firstName: 'Alicia', lastName: 'Jones' };
+            const dto: UpdateProfileDto = {
+                firstName: 'Alicia',
+                lastName: 'Jones',
+            };
             const result = await service.updateProfile('user-uuid-1', dto);
 
             expect(result.firstName).toBe('Alicia');
@@ -523,7 +624,10 @@ describe('UserService', () => {
         });
 
         it('trims firstName and lastName during update', async () => {
-            const updatedUser = makeUser({ firstName: 'Alicia', lastName: 'Jones' });
+            const updatedUser = makeUser({
+                firstName: 'Alicia',
+                lastName: 'Jones',
+            });
             repo.findById.mockResolvedValue(makeUser());
             repo.update.mockResolvedValue(updatedUser);
 
@@ -540,25 +644,27 @@ describe('UserService', () => {
 
         it('throws BadRequestError when firstName is only whitespace', async () => {
             await expect(
-                service.updateProfile('user-uuid-1', { firstName: '   ' }),
+                service.updateProfile('user-uuid-1', { firstName: '   ' })
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when lastName is only whitespace', async () => {
             await expect(
-                service.updateProfile('user-uuid-1', { lastName: ' \n ' }),
+                service.updateProfile('user-uuid-1', { lastName: ' \n ' })
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when neither firstName nor lastName is provided', async () => {
-            await expect(service.updateProfile('user-uuid-1', {})).rejects.toThrow(BadRequestError);
+            await expect(
+                service.updateProfile('user-uuid-1', {})
+            ).rejects.toThrow(BadRequestError);
         });
 
         it('throws NotFoundError when the user does not exist', async () => {
             repo.findById.mockResolvedValue(null);
 
             await expect(
-                service.updateProfile('nonexistent-id', { firstName: 'Bob' }),
+                service.updateProfile('nonexistent-id', { firstName: 'Bob' })
             ).rejects.toThrow(NotFoundError);
         });
 
@@ -566,9 +672,13 @@ describe('UserService', () => {
             repo.findById.mockResolvedValue(makeUser());
             repo.update.mockResolvedValue(makeUser({ firstName: 'Alicia' }));
 
-            const result = await service.updateProfile('user-uuid-1', { firstName: 'Alicia' });
+            const result = await service.updateProfile('user-uuid-1', {
+                firstName: 'Alicia',
+            });
 
-            expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+            expect(
+                (result as unknown as Record<string, unknown>).password
+            ).toBeUndefined();
         });
     });
 
@@ -587,12 +697,11 @@ describe('UserService', () => {
                     userId: user.id,
                     tokenHash: expect.any(String),
                     expiresAt: expect.any(Date),
-                }),
+                })
             );
-            expect(passwordResetTokenDelivery.sendResetToken).toHaveBeenCalledWith(
-                user.email,
-                expect.any(String),
-            );
+            expect(
+                passwordResetTokenDelivery.sendResetToken
+            ).toHaveBeenCalledWith(user.email, expect.any(String));
         });
 
         it('does not create a reset token if the email does not exist, but does not throw', async () => {
@@ -600,13 +709,19 @@ describe('UserService', () => {
 
             await service.requestPasswordReset('unknown@example.com');
 
-            expect(repo.findByEmail).toHaveBeenCalledWith('unknown@example.com');
+            expect(repo.findByEmail).toHaveBeenCalledWith(
+                'unknown@example.com'
+            );
             expect(passwordResetTokenRepo.create).not.toHaveBeenCalled();
-            expect(passwordResetTokenDelivery.sendResetToken).not.toHaveBeenCalled();
+            expect(
+                passwordResetTokenDelivery.sendResetToken
+            ).not.toHaveBeenCalled();
         });
 
         it('throws BadRequestError for invalid email', async () => {
-            await expect(service.requestPasswordReset('invalid-email')).rejects.toThrow(BadRequestError);
+            await expect(
+                service.requestPasswordReset('invalid-email')
+            ).rejects.toThrow(BadRequestError);
         });
     });
 
@@ -621,27 +736,38 @@ describe('UserService', () => {
                 expiresAt: new Date(Date.now() + 3600000),
                 usedAt: undefined,
             };
-            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(token as PasswordResetToken);
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(
+                token as PasswordResetToken
+            );
             passwordManager.toHash.mockResolvedValue('new-salt.new-hash');
 
             await service.confirmPasswordReset('valid-token', 'NewPassword1');
 
             expect(passwordResetTokenRepo.findByTokenHash).toHaveBeenCalled();
             expect(passwordManager.toHash).toHaveBeenCalledWith('NewPassword1');
-            expect(repo.updatePassword).toHaveBeenCalledWith(user.id, 'new-salt.new-hash');
-            expect(passwordResetTokenRepo.markAsUsed).toHaveBeenCalledWith('token-id');
-            expect(refreshTokenRepo.revokeAllForUser).toHaveBeenCalledWith(user.id);
+            expect(repo.updatePassword).toHaveBeenCalledWith(
+                user.id,
+                'new-salt.new-hash'
+            );
+            expect(passwordResetTokenRepo.markAsUsed).toHaveBeenCalledWith(
+                'token-id'
+            );
+            expect(refreshTokenRepo.revokeAllForUser).toHaveBeenCalledWith(
+                user.id
+            );
         });
 
         it('throws BadRequestError if token is missing', async () => {
-            await expect(service.confirmPasswordReset('', 'NewPassword1')).rejects.toThrow(BadRequestError);
+            await expect(
+                service.confirmPasswordReset('', 'NewPassword1')
+            ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError if token does not exist', async () => {
             passwordResetTokenRepo.findByTokenHash.mockResolvedValue(null);
 
             await expect(
-                service.confirmPasswordReset('invalid-token', 'NewPassword1'),
+                service.confirmPasswordReset('invalid-token', 'NewPassword1')
             ).rejects.toThrow(BadRequestError);
         });
 
@@ -652,7 +778,7 @@ describe('UserService', () => {
             } as PasswordResetToken);
 
             await expect(
-                service.confirmPasswordReset('used-token', 'NewPassword1'),
+                service.confirmPasswordReset('used-token', 'NewPassword1')
             ).rejects.toThrow(BadRequestError);
         });
 
@@ -663,12 +789,14 @@ describe('UserService', () => {
             } as PasswordResetToken);
 
             await expect(
-                service.confirmPasswordReset('expired-token', 'NewPassword1'),
+                service.confirmPasswordReset('expired-token', 'NewPassword1')
             ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError if new password is weak', async () => {
-            await expect(service.confirmPasswordReset('token', 'weak')).rejects.toThrow(BadRequestError);
+            await expect(
+                service.confirmPasswordReset('token', 'weak')
+            ).rejects.toThrow(BadRequestError);
         });
     });
 });

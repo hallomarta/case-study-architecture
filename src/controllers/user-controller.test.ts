@@ -48,7 +48,9 @@ function makeUser(overrides: Partial<User> = {}): User {
     return Object.assign(user, overrides);
 }
 
-function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocked<UserRepository> {
+function makeMockRepository(
+    overrides: Partial<UserRepository> = {}
+): jest.Mocked<UserRepository> {
     return {
         findByEmail: jest.fn().mockResolvedValue(null),
         findById: jest.fn().mockResolvedValue(null),
@@ -60,7 +62,7 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
 }
 
 function makeMockRefreshTokenRepository(
-    overrides: Partial<RefreshTokenRepository> = {},
+    overrides: Partial<RefreshTokenRepository> = {}
 ): jest.Mocked<RefreshTokenRepository> {
     return {
         create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
@@ -72,7 +74,7 @@ function makeMockRefreshTokenRepository(
 }
 
 function makeMockPasswordResetTokenRepository(
-    overrides: Partial<PasswordResetTokenRepository> = {},
+    overrides: Partial<PasswordResetTokenRepository> = {}
 ): jest.Mocked<PasswordResetTokenRepository> {
     return {
         create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
@@ -83,7 +85,11 @@ function makeMockPasswordResetTokenRepository(
 }
 
 /** Build a signed JWT the same way the service does. */
-function buildToken(userId: string, email: string, secret: string = TEST_SECRET): string {
+function buildToken(
+    userId: string,
+    email: string,
+    secret: string = TEST_SECRET
+): string {
     return jwt.sign({ userId, email }, secret, { expiresIn: '1h' });
 }
 
@@ -91,7 +97,7 @@ function buildToken(userId: string, email: string, secret: string = TEST_SECRET)
 function buildApp(
     repo: jest.Mocked<UserRepository>,
     refreshTokenRepo: jest.Mocked<RefreshTokenRepository>,
-    passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>,
+    passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>
 ) {
     const passwordManager = new PasswordManagerServiceImpl();
     const delivery = new LogPasswordResetTokenDelivery();
@@ -100,7 +106,7 @@ function buildApp(
         refreshTokenRepo,
         passwordResetTokenRepo,
         delivery,
-        passwordManager,
+        passwordManager
     );
     const controller = new UserController(userService);
 
@@ -255,7 +261,9 @@ describe('UserController integration', () => {
             // We need a real hash that PasswordManagerServiceImpl can verify.
             const passwordManager = new PasswordManagerServiceImpl();
             const realHash = await passwordManager.toHash('Password1');
-            repo.findByEmail.mockResolvedValue(makeUser({ password: realHash }));
+            repo.findByEmail.mockResolvedValue(
+                makeUser({ password: realHash })
+            );
 
             const res = await request(app).post('/users/login').send({
                 email: 'alice@example.com',
@@ -273,7 +281,9 @@ describe('UserController integration', () => {
         it('returns 401 for an incorrect password', async () => {
             const passwordManager = new PasswordManagerServiceImpl();
             const realHash = await passwordManager.toHash('Password1');
-            repo.findByEmail.mockResolvedValue(makeUser({ password: realHash }));
+            repo.findByEmail.mockResolvedValue(
+                makeUser({ password: realHash })
+            );
 
             const res = await request(app).post('/users/login').send({
                 email: 'alice@example.com',
@@ -322,7 +332,11 @@ describe('UserController integration', () => {
     describe('POST /users/refresh-token', () => {
         it('returns 200 with new tokens for valid refresh token', async () => {
             const mockUser = makeUser();
-            const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'test-jti' }, 'refresh-secret', { expiresIn: '7d' });
+            const refreshToken = jwt.sign(
+                { userId: mockUser.id, jti: 'test-jti' },
+                'refresh-secret',
+                { expiresIn: '7d' }
+            );
 
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',
@@ -354,7 +368,9 @@ describe('UserController integration', () => {
 
     describe('POST /users/logout', () => {
         it('returns 204 on successful logout', async () => {
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({ id: 'rt-id' } as RefreshToken);
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'rt-id',
+            } as RefreshToken);
 
             const res = await request(app).post('/users/logout').send({
                 refreshToken: 'some-token',
@@ -410,7 +426,7 @@ describe('UserController integration', () => {
             const expiredToken = jwt.sign(
                 { userId: 'user-uuid-1', email: 'alice@example.com' },
                 TEST_SECRET,
-                { expiresIn: '-1h' },
+                { expiresIn: '-1h' }
             );
 
             const res = await request(app)
@@ -457,7 +473,9 @@ describe('UserController integration', () => {
 
         it('returns 200 when both firstName and lastName are provided', async () => {
             repo.findById.mockResolvedValue(makeUser());
-            repo.update.mockResolvedValue(makeUser({ firstName: 'Alicia', lastName: 'Jones' }));
+            repo.update.mockResolvedValue(
+                makeUser({ firstName: 'Alicia', lastName: 'Jones' })
+            );
             const token = buildToken('user-uuid-1', 'alice@example.com');
 
             const res = await request(app)
@@ -568,7 +586,9 @@ describe('UserController integration', () => {
                 .send({ firstName: 'Alicia', admin: true });
 
             expect(res.status).toBe(200);
-            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', { firstName: 'Alicia' });
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', {
+                firstName: 'Alicia',
+            });
         });
 
         // Requirement 7.3 — missing JWT

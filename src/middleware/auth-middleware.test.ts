@@ -6,7 +6,10 @@ import { authMiddleware } from './auth-middleware';
 
 const TEST_SECRET = 'test-secret-key';
 
-function buildToken(payload: Record<string, unknown>, secret: string = TEST_SECRET): string {
+function buildToken(
+    payload: Record<string, unknown>,
+    secret: string = TEST_SECRET
+): string {
     return jwt.sign(payload, secret);
 }
 
@@ -39,7 +42,11 @@ function makeMockReq(authHeader?: string): Partial<Request> {
     };
 }
 
-function makeMockRes(): { res: Partial<Response>; statusCode: number | undefined; body: unknown } {
+function makeMockRes(): {
+    res: Partial<Response>;
+    statusCode: number | undefined;
+    body: unknown;
+} {
     const ctx: { statusCode: number | undefined; body: unknown } = {
         statusCode: undefined,
         body: undefined,
@@ -90,7 +97,7 @@ describe('authMiddleware', () => {
                 user: {
                     userId: 'user-uuid-1',
                     email: 'alice@example.com',
-                }
+                },
             });
             expect(res.status).not.toHaveBeenCalled();
         });
@@ -147,8 +154,12 @@ describe('authMiddleware', () => {
 
         it('returns 401 with { error: "Unauthorized" } for a token with invalid signature', () => {
             const token = buildToken(
-                { userId: 'user-uuid-1', email: 'alice@example.com', exp: Math.floor(Date.now() / 1000) + 3600 },
-                'wrong-secret',
+                {
+                    userId: 'user-uuid-1',
+                    email: 'alice@example.com',
+                    exp: Math.floor(Date.now() / 1000) + 3600,
+                },
+                'wrong-secret'
             );
             const req = makeMockReq(`Bearer ${token}`);
             const { res } = makeMockRes();
@@ -228,7 +239,10 @@ describe('authMiddleware', () => {
         });
 
         it('rejects payloads with empty userId', () => {
-            const token = buildToken({ userId: '', email: 'alice@example.com' });
+            const token = buildToken({
+                userId: '',
+                email: 'alice@example.com',
+            });
             const req = makeMockReq(`Bearer ${token}`);
             const { res } = makeMockRes();
 
@@ -240,7 +254,10 @@ describe('authMiddleware', () => {
         });
 
         it('rejects payloads where userId is not a string', () => {
-            const token = buildToken({ userId: 123, email: 'alice@example.com' });
+            const token = buildToken({
+                userId: 123,
+                email: 'alice@example.com',
+            });
             const req = makeMockReq(`Bearer ${token}`);
             const { res } = makeMockRes();
 

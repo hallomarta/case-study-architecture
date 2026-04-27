@@ -25,7 +25,10 @@ export class PasswordManagerServiceImpl implements PasswordManagerService {
         return `${salt.toString('hex')}.${derivedKey.toString('hex')}`;
     }
 
-    async compare(storedPassword: string, suppliedPassword: string): Promise<boolean> {
+    async compare(
+        storedPassword: string,
+        suppliedPassword: string
+    ): Promise<boolean> {
         const parts = storedPassword.split('.');
         if (parts.length !== 2) {
             return false;
@@ -44,7 +47,11 @@ export class PasswordManagerServiceImpl implements PasswordManagerService {
 
         const salt = Buffer.from(saltHex, 'hex');
         const storedHash = Buffer.from(hashHex, 'hex');
-        const derivedKey = (await scryptAsync(suppliedPassword, salt, 64)) as Buffer;
+        const derivedKey = (await scryptAsync(
+            suppliedPassword,
+            salt,
+            64
+        )) as Buffer;
         return timingSafeEqual(storedHash, derivedKey);
     }
 }

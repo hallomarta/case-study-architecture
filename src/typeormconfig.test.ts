@@ -20,19 +20,23 @@ describe('typeormconfig', () => {
         it('should use default sqlite database name if DATABASE_NAME is not set', async () => {
             process.env.DATABASE_TYPE = 'sqlite';
             delete process.env.DATABASE_NAME;
-            
+
             const dataSource = await getDataSource();
             expect(dataSource.options.type).toBe('sqlite');
-            expect((dataSource.options as { database: string }).database).toBe('database.sqlite');
+            expect((dataSource.options as { database: string }).database).toBe(
+                'database.sqlite'
+            );
         });
 
         it('should use provided DATABASE_NAME for sqlite', async () => {
             process.env.DATABASE_TYPE = 'sqlite';
             process.env.DATABASE_NAME = 'test.sqlite';
-            
+
             const dataSource = await getDataSource();
             expect(dataSource.options.type).toBe('sqlite');
-            expect((dataSource.options as { database: string }).database).toBe('test.sqlite');
+            expect((dataSource.options as { database: string }).database).toBe(
+                'test.sqlite'
+            );
         });
     });
 
@@ -43,10 +47,13 @@ describe('typeormconfig', () => {
             process.env.DATABASE_USER = 'user';
             process.env.DATABASE_PASSWORD = 'pass';
             process.env.DATABASE_PORT = '5432';
-            
+
             const dataSource = await getDataSource();
             expect(dataSource.options.type).toBe('postgres');
-            const opts = dataSource.options as unknown as Record<string, unknown>;
+            const opts = dataSource.options as unknown as Record<
+                string,
+                unknown
+            >;
             expect(opts.host).toBe('localhost');
             expect(opts.database).toBe('mydb');
             expect(opts.username).toBe('user');
@@ -57,8 +64,10 @@ describe('typeormconfig', () => {
         it('should fail if required postgres env vars are missing', async () => {
             process.env.DATABASE_HOST = 'localhost';
             // Missing others
-            
-            await expect(getDataSource()).rejects.toThrow('Missing required database configuration: DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD');
+
+            await expect(getDataSource()).rejects.toThrow(
+                'Missing required database configuration: DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD'
+            );
         });
     });
 
@@ -73,12 +82,17 @@ describe('typeormconfig', () => {
                     { Name: 'k8s_rds_db_name', Value: 'ssm-db' },
                     { Name: 'k8s_rds_master_username', Value: 'ssm-user' },
                     { Name: 'k8s_rds_master_password', Value: 'ssm-pass' },
-                ]
+                ],
             });
-            (SSMClient.prototype.send as jest.Mock).mockImplementation(mockSend);
+            (SSMClient.prototype.send as jest.Mock).mockImplementation(
+                mockSend
+            );
 
             const dataSource = await getDataSource();
-            const opts = dataSource.options as unknown as Record<string, unknown>;
+            const opts = dataSource.options as unknown as Record<
+                string,
+                unknown
+            >;
             expect(opts.type).toBe('postgres');
             expect(opts.host).toBe('ssm-host');
             expect(opts.database).toBe('ssm-db');
@@ -89,10 +103,14 @@ describe('typeormconfig', () => {
         it('should throw when SSM fails', async () => {
             delete process.env.DATABASE_TYPE;
             delete process.env.DATABASE_HOST;
-            
-            (SSMClient.prototype.send as jest.Mock).mockRejectedValue(new Error('SSM error'));
 
-            await expect(getDataSource()).rejects.toThrow('Failed to read parameters from SSM: SSM error');
+            (SSMClient.prototype.send as jest.Mock).mockRejectedValue(
+                new Error('SSM error')
+            );
+
+            await expect(getDataSource()).rejects.toThrow(
+                'Failed to read parameters from SSM: SSM error'
+            );
         });
 
         it('should throw when SSM returns missing parameters', async () => {
@@ -103,11 +121,15 @@ describe('typeormconfig', () => {
                 Parameters: [
                     { Name: 'k8s_rds_host', Value: 'ssm-host' },
                     // Missing others
-                ]
+                ],
             });
-            (SSMClient.prototype.send as jest.Mock).mockImplementation(mockSend);
+            (SSMClient.prototype.send as jest.Mock).mockImplementation(
+                mockSend
+            );
 
-            await expect(getDataSource()).rejects.toThrow('Missing required SSM parameters: k8s_rds_db_name, k8s_rds_master_username, k8s_rds_master_password');
+            await expect(getDataSource()).rejects.toThrow(
+                'Missing required SSM parameters: k8s_rds_db_name, k8s_rds_master_username, k8s_rds_master_password'
+            );
         });
     });
 });

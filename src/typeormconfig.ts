@@ -40,14 +40,22 @@ const getParametersFromSSM = async (): Promise<SsmParams> => {
             }
         }
 
-        const missing = parameterNames.filter((name) => !ssmParams[name as keyof SsmParams]);
+        const missing = parameterNames.filter(
+            name => !ssmParams[name as keyof SsmParams]
+        );
         if (missing.length > 0) {
-            throw new Error(`Missing required SSM parameters: ${missing.join(', ')}`);
+            throw new Error(
+                `Missing required SSM parameters: ${missing.join(', ')}`
+            );
         }
 
         return ssmParams as SsmParams;
     } catch (error: unknown) {
-        throw new Error(`Failed to read parameters from SSM: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(
+            `Failed to read parameters from SSM: ${
+                error instanceof Error ? error.message : String(error)
+            }`
+        );
     }
 };
 
@@ -79,7 +87,9 @@ export const getDataSource = async (): Promise<DataSource> => {
             if (!database) missing.push('DATABASE_NAME');
             if (!username) missing.push('DATABASE_USER');
             if (!password) missing.push('DATABASE_PASSWORD');
-            throw new Error(`Missing required database configuration: ${missing.join(', ')}`);
+            throw new Error(
+                `Missing required database configuration: ${missing.join(', ')}`
+            );
         }
 
         options = {

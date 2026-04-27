@@ -39,6 +39,9 @@ export class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
     }
 
     async revokeAllForUser(userId: string): Promise<void> {
-        await this.repo.update({ userId, revokedAt: undefined }, { revokedAt: new Date() });
+        await this.repo.update(
+            { userId, revokedAt: undefined },
+            { revokedAt: new Date() }
+        );
     }
 }

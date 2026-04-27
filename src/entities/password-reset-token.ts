@@ -1,27 +1,34 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import {
+    Entity,
+    PrimaryGeneratedColumn,
+    Column,
+    CreateDateColumn,
+    ManyToOne,
+    JoinColumn,
+} from 'typeorm';
 import { User } from './user';
 
 @Entity({ name: 'password_reset_tokens' })
 export class PasswordResetToken {
     @PrimaryGeneratedColumn('uuid')
-        id: string;
+    id: string;
 
     @Column()
-        userId: string;
+    userId: string;
 
     @ManyToOne(() => User, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'userId' })
-        user: User;
+    user: User;
 
     @Column()
-        tokenHash: string;
+    tokenHash: string;
 
     @Column()
-        expiresAt: Date;
+    expiresAt: Date;
 
     @CreateDateColumn()
-        createdAt: Date;
+    createdAt: Date;
 
     @Column({ nullable: true })
-        usedAt?: Date;
+    usedAt?: Date;
 }

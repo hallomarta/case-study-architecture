@@ -5,7 +5,9 @@ export interface PasswordResetTokenDelivery {
 }
 
 @injectable()
-export class LogPasswordResetTokenDelivery implements PasswordResetTokenDelivery {
+export class LogPasswordResetTokenDelivery
+    implements PasswordResetTokenDelivery
+{
     async sendResetToken(email: string, token: string): Promise<void> {
         // In a real application, this would send an email.
         // For this case study, we log it to the console to make it "minimally functional"

@@ -71,7 +71,10 @@ describe('PasswordManagerService', () => {
             const validHash = await service.toHash('Password1');
             const [, hashPart] = validHash.split('.');
             const invalidSalt = 'z'.repeat(64);
-            const result = await service.compare(`${invalidSalt}.${hashPart}`, 'Password1');
+            const result = await service.compare(
+                `${invalidSalt}.${hashPart}`,
+                'Password1'
+            );
             expect(result).toBe(false);
         });
 
@@ -79,7 +82,10 @@ describe('PasswordManagerService', () => {
             const validHash = await service.toHash('Password1');
             const [saltPart] = validHash.split('.');
             const invalidHash = 'z'.repeat(128);
-            const result = await service.compare(`${saltPart}.${invalidHash}`, 'Password1');
+            const result = await service.compare(
+                `${saltPart}.${invalidHash}`,
+                'Password1'
+            );
             expect(result).toBe(false);
         });
 
@@ -87,7 +93,10 @@ describe('PasswordManagerService', () => {
             const validHash = await service.toHash('Password1');
             const [, hashPart] = validHash.split('.');
             const shortSalt = 'a'.repeat(62);
-            const result = await service.compare(`${shortSalt}.${hashPart}`, 'Password1');
+            const result = await service.compare(
+                `${shortSalt}.${hashPart}`,
+                'Password1'
+            );
             expect(result).toBe(false);
         });
 
@@ -95,7 +104,10 @@ describe('PasswordManagerService', () => {
             const validHash = await service.toHash('Password1');
             const [saltPart] = validHash.split('.');
             const shortHash = 'a'.repeat(126);
-            const result = await service.compare(`${saltPart}.${shortHash}`, 'Password1');
+            const result = await service.compare(
+                `${saltPart}.${shortHash}`,
+                'Password1'
+            );
             expect(result).toBe(false);
         });
     });

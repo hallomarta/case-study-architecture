@@ -29,16 +29,16 @@ flowchart TD
 
 ### Layer responsibilities
 
-| Layer | File(s) | Responsibility |
-|---|---|---|
-| HTTP | `src/controllers/user-controller.ts` | Parse request, validate input, call service, send response |
-| Middleware | `src/middleware/auth-middleware.ts` | Verify JWT, attach user payload to `res.locals` |
-| Business logic | `src/services/user-service.ts` | Registration, authentication, profile ops |
-| Security | `src/services/password-manager-service.ts` | scrypt hash / compare |
-| Data access | `src/repositories/user-repository.ts` | TypeORM queries on the User entity |
-| Entity | `src/entities/user.ts` | TypeORM column definitions |
-| DI wiring | `inversify.config.ts` | Bind all symbols; no route registration here |
-| Bootstrap | `src/index.ts` | Init DB, build container, mount routers, start server |
+| Layer          | File(s)                                    | Responsibility                                             |
+| -------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| HTTP           | `src/controllers/user-controller.ts`       | Parse request, validate input, call service, send response |
+| Middleware     | `src/middleware/auth-middleware.ts`        | Verify JWT, attach user payload to `res.locals`            |
+| Business logic | `src/services/user-service.ts`             | Registration, authentication, profile ops                  |
+| Security       | `src/services/password-manager-service.ts` | scrypt hash / compare                                      |
+| Data access    | `src/repositories/user-repository.ts`      | TypeORM queries on the User entity                         |
+| Entity         | `src/entities/user.ts`                     | TypeORM column definitions                                 |
+| DI wiring      | `inversify.config.ts`                      | Bind all symbols; no route registration here               |
+| Bootstrap      | `src/index.ts`                             | Init DB, build container, mount routers, start server      |
 
 ---
 
@@ -48,10 +48,10 @@ flowchart TD
 
 ```typescript
 export const TYPES = {
-    DB: Symbol.for('DB'),
-    UserService: Symbol.for('UserService'),
-    PasswordManagerService: Symbol.for('PasswordManagerService'),
-    UserRepository: Symbol.for('UserRepository'),
+  DB: Symbol.for('DB'),
+  UserService: Symbol.for('UserService'),
+  PasswordManagerService: Symbol.for('PasswordManagerService'),
+  UserRepository: Symbol.for('UserRepository'),
 };
 ```
 
@@ -59,8 +59,8 @@ export const TYPES = {
 
 ```typescript
 export interface PasswordManagerService {
-    toHash(password: string): Promise<string>;
-    compare(storedPassword: string, suppliedPassword: string): Promise<boolean>;
+  toHash(password: string): Promise<string>;
+  compare(storedPassword: string, suppliedPassword: string): Promise<boolean>;
 }
 ```
 
@@ -70,10 +70,10 @@ Implementation uses Node's built-in `crypto.scrypt` (promisified). Hash format: 
 
 ```typescript
 export interface UserRepository {
-    findByEmail(email: string): Promise<User | null>;
-    findById(id: string): Promise<User | null>;
-    create(data: CreateUserDto): Promise<User>;
-    update(id: string, data: UpdateUserDto): Promise<User>;
+  findByEmail(email: string): Promise<User | null>;
+  findById(id: string): Promise<User | null>;
+  create(data: CreateUserDto): Promise<User>;
+  update(id: string, data: UpdateUserDto): Promise<User>;
 }
 ```
 
@@ -83,10 +83,13 @@ export interface UserRepository {
 
 ```typescript
 export interface UserService {
-    register(data: RegisterUserDto): Promise<UserProfileDto>;
-    authenticate(email: string, password: string): Promise<{ token: string }>;
-    getProfile(userId: string): Promise<UserProfileDto>;
-    updateProfile(userId: string, data: UpdateProfileDto): Promise<UserProfileDto>;
+  register(data: RegisterUserDto): Promise<UserProfileDto>;
+  authenticate(email: string, password: string): Promise<{ token: string }>;
+  getProfile(userId: string): Promise<UserProfileDto>;
+  updateProfile(
+    userId: string,
+    data: UpdateProfileDto
+  ): Promise<UserProfileDto>;
 }
 ```
 
@@ -96,12 +99,12 @@ export interface UserService {
 
 Plain class — no Inversify decorators on the class itself. Constructor receives `UserService`. Exposes a `router: Router` property with four routes:
 
-| Method | Path | Auth required |
-|---|---|---|
-| POST | `/register` | No |
-| POST | `/login` | No |
-| GET | `/profile` | Yes |
-| PUT | `/profile` | Yes |
+| Method | Path        | Auth required |
+| ------ | ----------- | ------------- |
+| POST   | `/register` | No            |
+| POST   | `/login`    | No            |
+| GET    | `/profile`  | Yes           |
+| PUT    | `/profile`  | Yes           |
 
 The controller is instantiated in `inversify.config.ts` (or `src/index.ts`) by pulling the resolved `UserService` from the container.
 
@@ -118,26 +121,26 @@ Standard Express `RequestHandler`. Reads `Authorization: Bearer <token>`, verifi
 ```typescript
 @Entity({ name: 'users' })
 export class User {
-    @PrimaryGeneratedColumn('uuid')
-    id: string;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
-    @Column({ unique: true })
-    email: string;
+  @Column({ unique: true })
+  email: string;
 
-    @Column()
-    password: string; // stored as "<salt>.<hash>"
+  @Column()
+  password: string; // stored as "<salt>.<hash>"
 
-    @Column()
-    firstName: string;
+  @Column()
+  firstName: string;
 
-    @Column()
-    lastName: string;
+  @Column()
+  lastName: string;
 
-    @CreateDateColumn()
-    createdAt: Date;
+  @CreateDateColumn()
+  createdAt: Date;
 
-    @UpdateDateColumn()
-    updatedAt: Date;
+  @UpdateDateColumn()
+  updatedAt: Date;
 }
 ```
 
@@ -146,26 +149,26 @@ export class User {
 ```typescript
 // Registration input
 interface RegisterUserDto {
-    email: string;
-    password: string;
-    firstName: string;
-    lastName: string;
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
 }
 
 // Profile update input
 interface UpdateProfileDto {
-    firstName?: string;
-    lastName?: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 // Safe outbound profile (no password)
 interface UserProfileDto {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    createdAt: Date;
-    updatedAt: Date;
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 ```
 
@@ -173,8 +176,8 @@ interface UserProfileDto {
 
 ```typescript
 interface JwtPayload {
-    userId: string;
-    email: string;
+  userId: string;
+  email: string;
 }
 ```
 
@@ -184,15 +187,15 @@ interface JwtPayload {
 
 All errors are caught at the controller level. The service layer throws typed errors; the controller maps them to HTTP status codes.
 
-| Scenario | HTTP status | Message strategy |
-|---|---|---|
-| Missing / invalid request fields | 400 | Descriptive field-level message |
-| Email already registered | 409 | "Email already in use" |
-| Invalid credentials (login) | 401 | Generic "Invalid credentials" (no hint about which field failed) |
-| Missing / invalid JWT | 401 | "Unauthorized" |
-| Expired JWT | 401 | "Token expired" |
-| User not found (profile) | 404 | "User not found" |
-| Unexpected server error | 500 | "Internal server error" (no stack trace in response) |
+| Scenario                         | HTTP status | Message strategy                                                 |
+| -------------------------------- | ----------- | ---------------------------------------------------------------- |
+| Missing / invalid request fields | 400         | Descriptive field-level message                                  |
+| Email already registered         | 409         | "Email already in use"                                           |
+| Invalid credentials (login)      | 401         | Generic "Invalid credentials" (no hint about which field failed) |
+| Missing / invalid JWT            | 401         | "Unauthorized"                                                   |
+| Expired JWT                      | 401         | "Token expired"                                                  |
+| User not found (profile)         | 404         | "User not found"                                                 |
+| Unexpected server error          | 500         | "Internal server error" (no stack trace in response)             |
 
 A small set of custom error classes (`BadRequestError`, `ConflictError`, `UnauthorizedError`, `NotFoundError`) will be defined in `src/lib/errors.ts` so the controller can `instanceof`-check and map cleanly.
 
