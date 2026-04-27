@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 
 import { UserServiceImpl, RegisterUserDto, UpdateProfileDto } from './user-service';
 import { UserRepository } from '../repositories/user-repository';
+import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
@@ -54,23 +55,39 @@ function makeMockPasswordManager(
     } as jest.Mocked<PasswordManagerService>;
 }
 
+function makeMockRefreshTokenRepository(
+    overrides: Partial<RefreshTokenRepository> = {},
+): jest.Mocked<RefreshTokenRepository> {
+    return {
+        create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
+        findByTokenHash: jest.fn().mockResolvedValue(null),
+        revoke: jest.fn().mockResolvedValue(undefined),
+        revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+        ...overrides,
+    } as jest.Mocked<RefreshTokenRepository>;
+}
+
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('UserService', () => {
     let repo: jest.Mocked<UserRepository>;
+    let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
     let passwordManager: jest.Mocked<PasswordManagerService>;
     let service: UserServiceImpl;
     let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
         repo = makeMockRepository();
+        refreshTokenRepo = makeMockRefreshTokenRepository();
         passwordManager = makeMockPasswordManager();
-        service = new UserServiceImpl(repo, passwordManager);
+        service = new UserServiceImpl(repo, refreshTokenRepo, passwordManager);
 
         // Provide JWT env vars for tests that call authenticate
         originalEnv = { ...process.env };
         process.env.JWT_SECRET = 'test-secret';
+        process.env.JWT_REFRESH_SECRET = 'test-refresh-secret';
         process.env.JWT_EXPIRES_IN = '1h';
+        process.env.JWT_REFRESH_EXPIRES_IN = '7d';
     });
 
     afterEach(() => {
@@ -239,21 +256,30 @@ describe('UserService', () => {
     // ── authenticate ──────────────────────────────────────────────────────────
 
     describe('authenticate', () => {
-        it('returns a JWT token for valid credentials', async () => {
+        it('returns accessToken and refreshToken for valid credentials', async () => {
             const secret = 'test-secret';
+            const refreshSecret = 'test-refresh-secret';
             process.env.JWT_SECRET = secret;
+            process.env.JWT_REFRESH_SECRET = refreshSecret;
             const mockUser = makeUser();
             repo.findByEmail.mockResolvedValue(mockUser);
             passwordManager.compare.mockResolvedValue(true);
 
             const result = await service.authenticate('alice@example.com', 'Password1');
 
-            expect(result).toHaveProperty('token');
-            expect(typeof result.token).toBe('string');
+            expect(result).toHaveProperty('accessToken');
+            expect(result).toHaveProperty('refreshToken');
+            expect(typeof result.accessToken).toBe('string');
+            expect(typeof result.refreshToken).toBe('string');
 
-            const decoded = jwt.verify(result.token, secret) as JwtPayload;
+            const decoded = jwt.verify(result.accessToken, secret) as JwtPayload;
             expect(decoded.userId).toBe(mockUser.id);
             expect(decoded.email).toBe(mockUser.email);
+
+            const decodedRefresh = jwt.verify(result.refreshToken, refreshSecret) as { userId: string };
+            expect(decodedRefresh.userId).toBe(mockUser.id);
+
+            expect(refreshTokenRepo.create).toHaveBeenCalled();
         });
 
         it('throws UnauthorizedError when the email is not found', async () => {
@@ -298,6 +324,74 @@ describe('UserService', () => {
             await expect(service.authenticate('alice@example.com', '')).rejects.toThrow(
                 BadRequestError,
             );
+        });
+    });
+
+    // ── refresh ──────────────────────────────────────────────────────────────
+
+    describe('refresh', () => {
+        it('returns new tokens for a valid refresh token', async () => {
+            const refreshSecret = 'test-refresh-secret';
+            const mockUser = makeUser();
+            const refreshToken = jwt.sign({ userId: mockUser.id }, refreshSecret, { expiresIn: '7d' });
+
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'rt-id',
+                userId: mockUser.id,
+                tokenHash: 'some-hash',
+                expiresAt: new Date(Date.now() + 100000),
+                createdAt: new Date(),
+            } as any);
+            repo.findById.mockResolvedValue(mockUser);
+
+            const result = await service.refresh(refreshToken);
+
+            expect(result).toHaveProperty('accessToken');
+            expect(result).toHaveProperty('refreshToken');
+            expect(refreshTokenRepo.revoke).toHaveBeenCalledWith('rt-id');
+            expect(refreshTokenRepo.create).toHaveBeenCalled();
+        });
+
+        it('throws UnauthorizedError for an invalid refresh token', async () => {
+            await expect(service.refresh('invalid-token')).rejects.toThrow(UnauthorizedError);
+        });
+
+        it('throws UnauthorizedError if the refresh token is revoked', async () => {
+            const refreshSecret = 'test-refresh-secret';
+            const mockUser = makeUser();
+            const refreshToken = jwt.sign({ userId: mockUser.id }, refreshSecret, { expiresIn: '7d' });
+
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'rt-id',
+                userId: mockUser.id,
+                tokenHash: 'some-hash',
+                expiresAt: new Date(Date.now() + 100000),
+                revokedAt: new Date(),
+                createdAt: new Date(),
+            } as any);
+
+            await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
+        });
+    });
+
+    // ── logout ───────────────────────────────────────────────────────────────
+
+    describe('logout', () => {
+        it('revokes the refresh token if it exists', async () => {
+            const refreshToken = 'some-refresh-token';
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'rt-id',
+            } as any);
+
+            await service.logout(refreshToken);
+
+            expect(refreshTokenRepo.revoke).toHaveBeenCalledWith('rt-id');
+        });
+
+        it('does not throw if the refresh token does not exist', async () => {
+            refreshTokenRepo.findByTokenHash.mockResolvedValue(null);
+
+            await expect(service.logout('nonexistent')).resolves.not.toThrow();
         });
     });
 

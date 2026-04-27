@@ -8,7 +8,9 @@ import { Container } from 'inversify';
 
 import { createApp } from './app';
 import { User } from './entities/user';
+import { RefreshToken } from './entities/refresh-token';
 import { UserRepository, UserRepositoryImpl } from './repositories/user-repository';
+import { RefreshTokenRepository, RefreshTokenRepositoryImpl } from './repositories/refresh-token-repository';
 import { UserServiceImpl, UserService } from './services/user-service';
 import { PasswordManagerServiceImpl, PasswordManagerService } from './services/password-manager-service';
 import { UserController } from './controllers/user-controller';
@@ -29,6 +31,7 @@ function createTestApp(dataSource: DataSource): {
     // Bind dependencies in singleton scope so we can resolve the same instances for spying in tests
     container.bind<DataSource>(TYPES.DB).toConstantValue(dataSource);
     container.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl).inSingletonScope();
+    container.bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository).to(RefreshTokenRepositoryImpl).inSingletonScope();
     container.bind<PasswordManagerService>(TYPES.PasswordManagerService).to(PasswordManagerServiceImpl).inSingletonScope();
     container.bind<UserService>(TYPES.UserService).to(UserServiceImpl).inSingletonScope();
 
@@ -57,12 +60,14 @@ describe('Integration Tests (README endpoints)', () => {
     beforeAll(async () => {
         originalEnv = { ...process.env };
         process.env.JWT_SECRET = JWT_SECRET;
+        process.env.JWT_REFRESH_SECRET = 'refresh-secret';
         process.env.JWT_EXPIRES_IN = '1h';
+        process.env.JWT_REFRESH_EXPIRES_IN = '7d';
 
         dataSource = new DataSource({
             type: 'sqlite',
             database: ':memory:',
-            entities: [User],
+            entities: [User, RefreshToken],
             synchronize: true,
         });
         await dataSource.initialize();
@@ -80,8 +85,8 @@ describe('Integration Tests (README endpoints)', () => {
     });
 
     beforeEach(async () => {
-        const repository = dataSource.getRepository(User);
-        await repository.delete({});
+        await dataSource.getRepository(RefreshToken).delete({});
+        await dataSource.getRepository(User).delete({});
     });
 
     describe('POST /users/register', () => {
@@ -183,15 +188,16 @@ describe('Integration Tests (README endpoints)', () => {
             await registerUser(validRegistration).expect(201);
         });
 
-        it('should login successfully and return a JWT', async () => {
+        it('should login successfully and return tokens', async () => {
             const response = await loginUser({
                 email: 'login@example.com',
                 password: 'Password1',
             })
                 .expect(200);
 
-            expect(response.body.token).toBeDefined();
-            const decoded = jwt.verify(response.body.token, JWT_SECRET) as JwtPayload;
+            expect(response.body.accessToken).toBeDefined();
+            expect(response.body.refreshToken).toBeDefined();
+            const decoded = jwt.verify(response.body.accessToken, JWT_SECRET) as JwtPayload;
             expect(decoded.email).toBe('login@example.com');
             expect(decoded.userId).toBeDefined();
         });
@@ -203,7 +209,7 @@ describe('Integration Tests (README endpoints)', () => {
             })
                 .expect(200);
 
-            expect(response.body.token).toBeDefined();
+            expect(response.body.accessToken).toBeDefined();
         });
 
         it('should return 401 for unknown email', async () => {
@@ -224,6 +230,50 @@ describe('Integration Tests (README endpoints)', () => {
                 .expect(401);
 
             expect(response.body.error).toBe('Invalid credentials');
+        });
+    });
+
+    describe('POST /users/refresh-token', () => {
+        let refreshToken: string;
+
+        beforeEach(async () => {
+            await registerUser({
+                email: 'refresh@example.com',
+                password: 'Password1',
+                firstName: 'John',
+                lastName: 'Doe',
+            }).expect(201);
+
+            const loginResponse = await loginUser({
+                email: 'refresh@example.com',
+                password: 'Password1',
+            }).expect(200);
+
+            refreshToken = loginResponse.body.refreshToken;
+        });
+
+        it('should return new tokens for a valid refresh token', async () => {
+            const response = await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken })
+                .expect(200);
+
+            expect(response.body.accessToken).toBeDefined();
+            expect(response.body.refreshToken).toBeDefined();
+        });
+
+        it('should return 401 for a revoked refresh token', async () => {
+            // Logout to revoke token
+            await request(app)
+                .post('/users/logout')
+                .send({ refreshToken })
+                .expect(204);
+
+            // Try to refresh
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken })
+                .expect(401);
         });
     });
 
@@ -248,7 +298,7 @@ describe('Integration Tests (README endpoints)', () => {
             })
                 .expect(200);
             
-            token = loginResponse.body.token;
+            token = loginResponse.body.accessToken;
         });
 
         it('should return the persisted profile for authenticated user', async () => {
@@ -351,7 +401,7 @@ describe('Integration Tests (README endpoints)', () => {
             })
                 .expect(200);
             
-            token = loginResponse.body.token;
+            token = loginResponse.body.accessToken;
         });
 
         it('should update profile and return updated values', async () => {
@@ -408,6 +458,18 @@ describe('Integration Tests (README endpoints)', () => {
             // We only bind DB and UserService implementation, but UserService depends on UserRepository
             incompleteContainer.bind<DataSource>(TYPES.DB).toConstantValue(dataSource);
             incompleteContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
+            incompleteContainer.bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository).to(RefreshTokenRepositoryImpl);
+            incompleteContainer.bind<PasswordManagerService>(TYPES.PasswordManagerService).to(PasswordManagerServiceImpl);
+            
+            expect(() => incompleteContainer.get(TYPES.UserService)).toThrow();
+        });
+
+        it('should fail to resolve UserService if RefreshTokenRepository is not bound', () => {
+            const incompleteContainer = new Container();
+            incompleteContainer.bind<DataSource>(TYPES.DB).toConstantValue(dataSource);
+            incompleteContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
+            incompleteContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+            incompleteContainer.bind<PasswordManagerService>(TYPES.PasswordManagerService).to(PasswordManagerServiceImpl);
             
             expect(() => incompleteContainer.get(TYPES.UserService)).toThrow();
         });

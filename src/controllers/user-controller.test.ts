@@ -19,6 +19,7 @@ import { UserController } from './user-controller';
 import { UserServiceImpl } from '../services/user-service';
 import { PasswordManagerServiceImpl } from '../services/password-manager-service';
 import { UserRepository } from '../repositories/user-repository';
+import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { User } from '../entities/user';
 import { createApp } from '../app';
 
@@ -52,15 +53,27 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
     } as jest.Mocked<UserRepository>;
 }
 
+function makeMockRefreshTokenRepository(
+    overrides: Partial<RefreshTokenRepository> = {},
+): jest.Mocked<RefreshTokenRepository> {
+    return {
+        create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
+        findByTokenHash: jest.fn().mockResolvedValue(null),
+        revoke: jest.fn().mockResolvedValue(undefined),
+        revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+        ...overrides,
+    } as jest.Mocked<RefreshTokenRepository>;
+}
+
 /** Build a signed JWT the same way the service does. */
 function buildToken(userId: string, email: string, secret: string = TEST_SECRET): string {
     return jwt.sign({ userId, email }, secret, { expiresIn: '1h' });
 }
 
 /** Create a minimal Express app with the UserController mounted. */
-function buildApp(repo: jest.Mocked<UserRepository>) {
+function buildApp(repo: jest.Mocked<UserRepository>, refreshTokenRepo: jest.Mocked<RefreshTokenRepository>) {
     const passwordManager = new PasswordManagerServiceImpl();
-    const userService = new UserServiceImpl(repo, passwordManager);
+    const userService = new UserServiceImpl(repo, refreshTokenRepo, passwordManager);
     const controller = new UserController(userService);
 
     return createApp(controller);
@@ -70,15 +83,19 @@ function buildApp(repo: jest.Mocked<UserRepository>) {
 
 describe('UserController integration', () => {
     let repo: jest.Mocked<UserRepository>;
-    let app: ReturnType<typeof buildApp>;
+    let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
+    let app: any;
     let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
         repo = makeMockRepository();
-        app = buildApp(repo);
+        refreshTokenRepo = makeMockRefreshTokenRepository();
+        app = buildApp(repo, refreshTokenRepo);
         originalEnv = { ...process.env };
         process.env.JWT_SECRET = TEST_SECRET;
+        process.env.JWT_REFRESH_SECRET = 'refresh-secret';
         process.env.JWT_EXPIRES_IN = TEST_EXPIRES_IN;
+        process.env.JWT_REFRESH_EXPIRES_IN = '7d';
     });
 
     afterEach(() => {
@@ -204,7 +221,7 @@ describe('UserController integration', () => {
 
     describe('POST /users/login', () => {
         // Requirement 4.1 — successful login
-        it('returns 200 with a JWT token on valid credentials', async () => {
+        it('returns 200 with accessToken and refreshToken on valid credentials', async () => {
             // We need a real hash that PasswordManagerServiceImpl can verify.
             const passwordManager = new PasswordManagerServiceImpl();
             const realHash = await passwordManager.toHash('Password1');
@@ -216,9 +233,10 @@ describe('UserController integration', () => {
             });
 
             expect(res.status).toBe(200);
-            expect(res.body).toHaveProperty('token');
-            expect(typeof res.body.token).toBe('string');
-            expect(res.body.token.split('.')).toHaveLength(3);
+            expect(res.body).toHaveProperty('accessToken');
+            expect(res.body).toHaveProperty('refreshToken');
+            expect(typeof res.body.accessToken).toBe('string');
+            expect(typeof res.body.refreshToken).toBe('string');
         });
 
         // Requirement 4.3 — bad credentials (wrong password)
@@ -266,6 +284,54 @@ describe('UserController integration', () => {
 
             expect(res.status).toBe(400);
             expect(res.body).toHaveProperty('error');
+        });
+    });
+
+    // ── POST /users/refresh-token ─────────────────────────────────────────────
+
+    describe('POST /users/refresh-token', () => {
+        it('returns 200 with new tokens for valid refresh token', async () => {
+            const mockUser = makeUser();
+            const refreshToken = jwt.sign({ userId: mockUser.id }, 'refresh-secret', { expiresIn: '7d' });
+
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'rt-id',
+                userId: mockUser.id,
+                expiresAt: new Date(Date.now() + 100000),
+                createdAt: new Date(),
+            } as any);
+            repo.findById.mockResolvedValue(mockUser);
+
+            const res = await request(app).post('/users/refresh-token').send({
+                refreshToken,
+            });
+
+            expect(res.status).toBe(200);
+            expect(res.body).toHaveProperty('accessToken');
+            expect(res.body).toHaveProperty('refreshToken');
+        });
+
+        it('returns 401 for invalid refresh token', async () => {
+            const res = await request(app).post('/users/refresh-token').send({
+                refreshToken: 'invalid-token',
+            });
+
+            expect(res.status).toBe(401);
+        });
+    });
+
+    // ── POST /users/logout ─────────────────────────────────────────────────────
+
+    describe('POST /users/logout', () => {
+        it('returns 204 on successful logout', async () => {
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({ id: 'rt-id' } as any);
+
+            const res = await request(app).post('/users/logout').send({
+                refreshToken: 'some-token',
+            });
+
+            expect(res.status).toBe(204);
+            expect(refreshTokenRepo.revoke).toHaveBeenCalledWith('rt-id');
         });
     });
 

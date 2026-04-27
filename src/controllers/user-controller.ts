@@ -19,6 +19,8 @@ export class UserController {
         // Public routes
         this.router.post('/register', this.register.bind(this));
         this.router.post('/login', this.login.bind(this));
+        this.router.post('/refresh-token', this.refresh.bind(this));
+        this.router.post('/logout', this.logout.bind(this));
 
         // Protected routes
         this.router.get('/profile', authMiddleware, this.getProfile.bind(this));
@@ -52,6 +54,30 @@ export class UserController {
 
             const result = await this.userService.authenticate(email, password);
             res.status(200).json(result);
+        } catch (err) {
+            this.handleError(err, res);
+        }
+    }
+
+    // ── POST /refresh-token ───────────────────────────────────────────────────
+
+    private async refresh(req: Request, res: Response): Promise<void> {
+        try {
+            const { refreshToken } = req.body ?? {};
+            const result = await this.userService.refresh(refreshToken);
+            res.status(200).json(result);
+        } catch (err) {
+            this.handleError(err, res);
+        }
+    }
+
+    // ── POST /logout ──────────────────────────────────────────────────────────
+
+    private async logout(req: Request, res: Response): Promise<void> {
+        try {
+            const { refreshToken } = req.body ?? {};
+            await this.userService.logout(refreshToken);
+            res.status(204).send();
         } catch (err) {
             this.handleError(err, res);
         }

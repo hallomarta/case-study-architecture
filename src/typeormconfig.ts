@@ -1,7 +1,7 @@
 import { SSMClient, GetParametersCommand } from '@aws-sdk/client-ssm';
 
 import { DataSource, DataSourceOptions } from 'typeorm';
-import { User } from './entities/user';
+import { User, RefreshToken } from './entities';
 
 interface SsmParams {
     k8s_rds_host: string;
@@ -63,7 +63,7 @@ export const getDataSource = async (): Promise<DataSource> => {
         options = {
             type: 'sqlite',
             database,
-            entities: [User],
+            entities: [User, RefreshToken],
             synchronize: true,
         };
     } else if (process.env.DATABASE_HOST) {
@@ -89,7 +89,7 @@ export const getDataSource = async (): Promise<DataSource> => {
             database,
             username,
             password,
-            entities: [User],
+            entities: [User, RefreshToken],
             synchronize: true,
         };
     } else {
@@ -102,7 +102,7 @@ export const getDataSource = async (): Promise<DataSource> => {
             database: ssmParams.k8s_rds_db_name,
             username: ssmParams.k8s_rds_master_username,
             password: ssmParams.k8s_rds_master_password,
-            entities: [User],
+            entities: [User, RefreshToken],
             synchronize: false,
         };
     }

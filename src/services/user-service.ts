@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import crypto from 'crypto';
 import { injectable, inject } from 'inversify';
 import jwt from 'jsonwebtoken';
 
@@ -12,6 +13,7 @@ import {
     isValidName,
 } from '../lib/validation';
 import { UserRepository } from '../repositories/user-repository';
+import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
 
@@ -38,11 +40,18 @@ export interface UserProfileDto {
     updatedAt: Date;
 }
 
+export interface AuthResponseDto {
+    accessToken: string;
+    refreshToken: string;
+}
+
 // ─── Interface ───────────────────────────────────────────────────────────────
 
 export interface UserService {
     register(data: RegisterUserDto): Promise<UserProfileDto>;
-    authenticate(email: string, password: string): Promise<{ token: string }>;
+    authenticate(email: string, password: string): Promise<AuthResponseDto>;
+    refresh(refreshToken: string): Promise<AuthResponseDto>;
+    logout(refreshToken: string): Promise<void>;
     getProfile(userId: string): Promise<UserProfileDto>;
     updateProfile(userId: string, data: UpdateProfileDto): Promise<UserProfileDto>;
 }
@@ -66,6 +75,8 @@ function toProfileDto(user: User): UserProfileDto {
 export class UserServiceImpl implements UserService {
     constructor(
         @inject(TYPES.UserRepository) private readonly userRepository: UserRepository,
+        @inject(TYPES.RefreshTokenRepository)
+        private readonly refreshTokenRepository: RefreshTokenRepository,
         @inject(TYPES.PasswordManagerService)
         private readonly passwordManager: PasswordManagerService,
     ) {}
@@ -137,7 +148,7 @@ export class UserServiceImpl implements UserService {
         }
     }
 
-    async authenticate(email: string, password: string): Promise<{ token: string }> {
+    async authenticate(email: string, password: string): Promise<AuthResponseDto> {
         if (!email || !password) {
             throw new BadRequestError('Email and password are required');
         }
@@ -153,18 +164,96 @@ export class UserServiceImpl implements UserService {
             throw new UnauthorizedError('Invalid credentials');
         }
 
-        const secret = process.env.JWT_SECRET;
-        if (!secret) {
-            throw new Error('JWT_SECRET environment variable is not set');
+        return this.generateTokens(user);
+    }
+
+    private async generateTokens(user: User): Promise<AuthResponseDto> {
+        const accessTokenSecret = process.env.JWT_SECRET;
+        const refreshTokenSecret = process.env.JWT_REFRESH_SECRET;
+        if (!accessTokenSecret || !refreshTokenSecret) {
+            throw new Error('JWT secrets are not set in environment variables');
         }
 
-        // Use JWT_EXPIRES_IN from env, falling back to '1h' if not provided
-        const expiresIn = (process.env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn']) ?? '1h';
+        const accessTokenExpiresIn = (process.env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn']) ?? '1h';
+        const refreshTokenExpiresIn = (process.env.JWT_REFRESH_EXPIRES_IN as jwt.SignOptions['expiresIn']) ?? '7d';
 
-        const token = jwt.sign({ userId: user.id, email: user.email }, secret, {
-            expiresIn,
+        const accessToken = jwt.sign({ userId: user.id, email: user.email }, accessTokenSecret, {
+            expiresIn: accessTokenExpiresIn,
         });
-        return { token };
+
+        const refreshToken = jwt.sign({ userId: user.id }, refreshTokenSecret, {
+            expiresIn: refreshTokenExpiresIn,
+        });
+
+        const decoded = jwt.decode(refreshToken) as { exp: number };
+        const expiresAt = new Date(decoded.exp * 1000);
+
+        await this.refreshTokenRepository.create({
+            userId: user.id,
+            tokenHash: this.hashToken(refreshToken),
+            expiresAt,
+        });
+
+        return { accessToken, refreshToken };
+    }
+
+    private hashToken(token: string): string {
+        return crypto.createHash('sha256').update(token).digest('hex');
+    }
+
+    async refresh(refreshToken: string): Promise<AuthResponseDto> {
+        if (!refreshToken) {
+            throw new BadRequestError('Refresh token is required');
+        }
+
+        const secret = process.env.JWT_REFRESH_SECRET;
+        if (!secret) {
+            throw new Error('JWT_REFRESH_SECRET environment variable is not set');
+        }
+
+        let decoded: { userId: string };
+        try {
+            decoded = jwt.verify(refreshToken, secret) as { userId: string };
+        } catch (error) {
+            throw new UnauthorizedError('Invalid refresh token');
+        }
+
+        const tokenHash = this.hashToken(refreshToken);
+        const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
+
+        if (!storedToken || storedToken.revokedAt || storedToken.expiresAt < new Date()) {
+            throw new UnauthorizedError('Invalid refresh token');
+        }
+
+        const user = await this.userRepository.findById(decoded.userId);
+        if (!user) {
+            throw new UnauthorizedError('User not found');
+        }
+
+        // Revoke the old token
+        await this.refreshTokenRepository.revoke(storedToken.id);
+
+        // Generate new tokens (rotation)
+        const tokens = await this.generateTokens(user);
+
+        // Link the new token to the old one if we want to track it
+        // This would require getting the id of the new token, which generateTokens doesn't return yet.
+        // For now, simple rotation is enough.
+
+        return tokens;
+    }
+
+    async logout(refreshToken: string): Promise<void> {
+        if (!refreshToken) {
+            throw new BadRequestError('Refresh token is required');
+        }
+
+        const tokenHash = this.hashToken(refreshToken);
+        const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
+
+        if (storedToken) {
+            await this.refreshTokenRepository.revoke(storedToken.id);
+        }
     }
 
     async getProfile(userId: string): Promise<UserProfileDto> {
