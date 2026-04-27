@@ -18,7 +18,7 @@ describe('App Hardening (Validation & Sanitization Audit)', () => {
             updateProfile: jest.fn(),
             requestPasswordReset: jest.fn(),
             confirmPasswordReset: jest.fn(),
-        } as any;
+        } as unknown as jest.Mocked<UserService>;
         const userController = new UserController(mockUserService);
         app = createApp(userController);
     });

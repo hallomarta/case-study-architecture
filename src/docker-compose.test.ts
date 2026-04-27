@@ -17,10 +17,10 @@ describe('Docker Compose Configuration', () => {
                     JWT_REFRESH_SECRET: 'test_refresh_secret',
                 },
             });
-        } catch (error: any) {
+        } catch (error) {
             // If docker-compose is not installed in the environment, we might want to skip this test
             // instead of failing it, but for this task I'll assume it's available or should be checked.
-            if (error.message.includes('not found')) {
+            if (error instanceof Error && error.message.includes('not found')) {
                 console.warn(
                     'docker-compose not found, skipping rendering test'
                 );
@@ -45,8 +45,8 @@ describe('Docker Compose Configuration', () => {
 
             expect(output).toContain('rendered_db');
             expect(output).toContain('rendered_secret');
-        } catch (error: any) {
-            if (error.message.includes('not found')) {
+        } catch (error) {
+            if (error instanceof Error && error.message.includes('not found')) {
                 return;
             }
             throw error;

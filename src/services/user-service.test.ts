@@ -402,11 +402,11 @@ describe('UserService', () => {
             const decoded1 = jwt.verify(
                 result1.refreshToken,
                 refreshSecret
-            ) as any;
+            ) as jwt.JwtPayload;
             const decoded2 = jwt.verify(
                 result2.refreshToken,
                 refreshSecret
-            ) as any;
+            ) as jwt.JwtPayload;
 
             expect(decoded1.jti).toBeDefined();
             expect(decoded2.jti).toBeDefined();
@@ -473,7 +473,7 @@ describe('UserService', () => {
             // First call fails with unique constraint violation
             refreshTokenRepo.create
                 .mockRejectedValueOnce({ code: 'SQLITE_CONSTRAINT' })
-                .mockResolvedValueOnce({ id: 'rt-id-2' } as any);
+                .mockResolvedValueOnce({ id: 'rt-id-2' } as RefreshToken);
 
             const result = await service.authenticate(
                 'alice@example.com',
@@ -494,7 +494,9 @@ describe('UserService', () => {
             passwordManager.compare.mockResolvedValue(true);
 
             refreshTokenRepo.create.mockImplementation(() => {
-                const err = new Error('Unique constraint failed') as any;
+                const err = new Error('Unique constraint failed') as Error & {
+                    code?: string;
+                };
                 err.code = 'SQLITE_CONSTRAINT';
                 return Promise.reject(err);
             });
