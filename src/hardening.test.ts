@@ -29,7 +29,7 @@ describe('App Hardening (Validation & Sanitization Audit)', () => {
                 .post('/users/register')
                 .set('Content-Type', 'text/plain')
                 .send('not json');
-            
+
             expect(response.status).toBe(415);
             expect(response.body.error).toBe('Unsupported Media Type');
         });
@@ -40,7 +40,7 @@ describe('App Hardening (Validation & Sanitization Audit)', () => {
                 .post('/users/register')
                 .set('Content-Type', 'application/json')
                 .send({ email: 'test@example.com' });
-            
+
             expect(response.status).toBe(400);
             expect(response.status).not.toBe(415);
         });
@@ -53,7 +53,7 @@ describe('App Hardening (Validation & Sanitization Audit)', () => {
                 .post('/users/register')
                 .set('Content-Type', 'application/json')
                 .send({ data: largeString });
-            
+
             expect(response.status).toBe(413); // Payload Too Large
         });
     });
@@ -61,52 +61,52 @@ describe('App Hardening (Validation & Sanitization Audit)', () => {
     describe('Max Length Validation (DTO)', () => {
         it('should reject email longer than 255 characters', async () => {
             const longEmail = 'a'.repeat(247) + '@test.com'; // 256 chars
-            const response = await request(app)
-                .post('/users/register')
-                .send({
-                    email: longEmail,
-                    password: 'Password1',
-                    firstName: 'John',
-                    lastName: 'Doe'
-                });
-            
+            const response = await request(app).post('/users/register').send({
+                email: longEmail,
+                password: 'Password1',
+                firstName: 'John',
+                lastName: 'Doe',
+            });
+
             expect(response.status).toBe(400);
-            expect(response.body.error).toContain('Email must not exceed 255 characters');
+            expect(response.body.error).toContain(
+                'Email must not exceed 255 characters'
+            );
         });
 
         it('should reject firstName longer than 100 characters', async () => {
             const longName = 'a'.repeat(101);
-            const response = await request(app)
-                .post('/users/register')
-                .send({
-                    email: 'test@example.com',
-                    password: 'Password1',
-                    firstName: longName,
-                    lastName: 'Doe'
-                });
-            
+            const response = await request(app).post('/users/register').send({
+                email: 'test@example.com',
+                password: 'Password1',
+                firstName: longName,
+                lastName: 'Doe',
+            });
+
             expect(response.status).toBe(400);
-            expect(response.body.error).toContain('First name must not exceed 100 characters');
+            expect(response.body.error).toContain(
+                'First name must not exceed 100 characters'
+            );
         });
-        
+
         it('should reject password longer than 128 characters', async () => {
             const longPassword = 'P' + 'a'.repeat(127) + '1'; // 129 chars
-            const response = await request(app)
-                .post('/users/register')
-                .send({
-                    email: 'test@example.com',
-                    password: longPassword,
-                    firstName: 'John',
-                    lastName: 'Doe'
-                });
-            
+            const response = await request(app).post('/users/register').send({
+                email: 'test@example.com',
+                password: longPassword,
+                firstName: 'John',
+                lastName: 'Doe',
+            });
+
             expect(response.status).toBe(400);
-            expect(response.body.error).toContain('Password must not exceed 128 characters');
+            expect(response.body.error).toContain(
+                'Password must not exceed 128 characters'
+            );
         });
     });
 
     describe('Service-Level Validation', () => {
-        // We can test this by calling the service directly if we want, 
+        // We can test this by calling the service directly if we want,
         // but here we focus on the integrated behavior.
         // Actually, the previous tests already confirm the DTO layer catches these.
     });

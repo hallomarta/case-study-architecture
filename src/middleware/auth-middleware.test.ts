@@ -192,7 +192,11 @@ describe('authMiddleware', () => {
             // RS256 requires a private key, but we can simulate by manually building a token
             // or just using another HMAC one if jsonwebtoken allows us to bypass locally.
             // Actually, we want to test that jwt.verify rejects it because of algorithms: ['HS256']
-            const token = jwt.sign({ userId: '1', email: 'a@b.com' }, TEST_SECRET, { algorithm: 'HS384' });
+            const token = jwt.sign(
+                { userId: '1', email: 'a@b.com' },
+                TEST_SECRET,
+                { algorithm: 'HS384' }
+            );
             const req = makeMockReq(`Bearer ${token}`);
             const { res } = makeMockRes();
 

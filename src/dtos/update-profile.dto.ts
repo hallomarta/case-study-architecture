@@ -1,4 +1,10 @@
-import { IsOptional, IsString, IsNotEmpty, ValidateIf, MaxLength } from 'class-validator';
+import {
+    IsOptional,
+    IsString,
+    IsNotEmpty,
+    ValidateIf,
+    MaxLength,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 
 /**

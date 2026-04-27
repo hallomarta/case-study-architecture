@@ -107,8 +107,16 @@ describe('RefreshTokenRepository', () => {
         const expiresAt = new Date();
         expiresAt.setHours(expiresAt.getHours() + 1);
 
-        await repository.create({ userId: testUser.id, tokenHash: 'h1', expiresAt });
-        await repository.create({ userId: testUser.id, tokenHash: 'h2', expiresAt });
+        await repository.create({
+            userId: testUser.id,
+            tokenHash: 'h1',
+            expiresAt,
+        });
+        await repository.create({
+            userId: testUser.id,
+            tokenHash: 'h2',
+            expiresAt,
+        });
 
         await repository.revokeAllForUser(testUser.id);
 
@@ -125,8 +133,16 @@ describe('RefreshTokenRepository', () => {
         const futureDate = new Date();
         futureDate.setHours(futureDate.getHours() + 1);
 
-        await repository.create({ userId: testUser.id, tokenHash: 'expired', expiresAt: expiredDate });
-        await repository.create({ userId: testUser.id, tokenHash: 'active', expiresAt: futureDate });
+        await repository.create({
+            userId: testUser.id,
+            tokenHash: 'expired',
+            expiresAt: expiredDate,
+        });
+        await repository.create({
+            userId: testUser.id,
+            tokenHash: 'active',
+            expiresAt: futureDate,
+        });
 
         await repository.deleteAllExpired();
 

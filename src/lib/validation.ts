@@ -35,5 +35,9 @@ export function normalizeName(name: string): string {
 }
 
 export function isValidName(name: unknown): name is string {
-    return typeof name === 'string' && name.trim().length > 0 && name.trim().length <= 100;
+    return (
+        typeof name === 'string' &&
+        name.trim().length > 0 &&
+        name.trim().length <= 100
+    );
 }

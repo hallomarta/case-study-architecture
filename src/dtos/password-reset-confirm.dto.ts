@@ -1,4 +1,10 @@
-import { IsNotEmpty, IsString, MinLength, Matches, MaxLength } from 'class-validator';
+import {
+    IsNotEmpty,
+    IsString,
+    MinLength,
+    Matches,
+    MaxLength,
+} from 'class-validator';
 
 /**
  * @openapi

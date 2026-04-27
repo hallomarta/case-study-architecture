@@ -14,8 +14,11 @@
         "start": "node ./dist/src/index.js",
         "test": "jest -c ./jest.config.json",
         "test:watch": "jest -c ./jest.config.json --watchAll=true",
+        "test:coverage": "jest -c ./jest.config.json --runInBand --coverage",
         "format": "prettier --write \"**/*.ts\" \"**/*.json\" \"**/*.md\" \"**/*.yml\" \"**/*.yaml\"",
-        "format:check": "prettier --check \"**/*.ts\" \"**/*.json\" \"**/*.md\" \"**/*.yml\" \"**/*.yaml\""
+        "format:check": "prettier --check \"**/*.ts\" \"**/*.json\" \"**/*.md\" \"**/*.yml\" \"**/*.yaml\"",
+        "compose:config": "docker compose config",
+        "verify": "yarn format:check && yarn lint && yarn build && yarn test:coverage"
     },
     "devDependencies": {
         "@types/body-parser": "^1.19.2",

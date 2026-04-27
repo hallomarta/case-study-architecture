@@ -261,7 +261,9 @@ export class UserServiceImpl implements UserService {
                     expiresIn: refreshTokenExpiresIn,
                     algorithm: 'HS256',
                     issuer: process.env.JWT_ISSUER || 'case-study-api',
-                    audience: process.env.JWT_REFRESH_AUDIENCE || 'case-study-refresh-tokens',
+                    audience:
+                        process.env.JWT_REFRESH_AUDIENCE ||
+                        'case-study-refresh-tokens',
                 }
             );
 
@@ -320,7 +322,9 @@ export class UserServiceImpl implements UserService {
             decoded = jwt.verify(refreshToken, secret, {
                 algorithms: ['HS256'],
                 issuer: process.env.JWT_ISSUER || 'case-study-api',
-                audience: process.env.JWT_REFRESH_AUDIENCE || 'case-study-refresh-tokens',
+                audience:
+                    process.env.JWT_REFRESH_AUDIENCE ||
+                    'case-study-refresh-tokens',
             });
         } catch (error) {
             throw new UnauthorizedError('Invalid refresh token');

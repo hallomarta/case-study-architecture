@@ -223,9 +223,34 @@ TRUST_PROXY=false
 For PostgreSQL, the application defaults to `synchronize: false` to prevent accidental schema changes in production-like environments.
 
 To enable automatic schema synchronization during local development:
+
 - Set `DATABASE_SYNCHRONIZE=true` in your `.env` or `.env.compose` file.
 
 When using SQLite (the default for local development if not configured otherwise), `synchronize` is always `true` to keep the development and testing experience seamless.
+
+### Verification
+
+To run a complete verification of the project (format check, lint, build, and tests with coverage), use the following command:
+
+```bash
+yarn verify
+```
+
+Individual verification commands:
+
+```bash
+# Run tests with coverage
+yarn test:coverage
+
+# Check formatting
+yarn format:check
+
+# Run linter
+yarn lint
+
+# Verify Docker Compose configuration
+yarn compose:config
+```
 
 ### Running Tests
 

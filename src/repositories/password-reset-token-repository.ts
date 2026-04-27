@@ -44,9 +44,6 @@ export class PasswordResetTokenRepositoryImpl
     }
 
     async revokeAllForUser(userId: string): Promise<void> {
-        await this.repo.update(
-            { userId },
-            { usedAt: new Date() }
-        );
+        await this.repo.update({ userId }, { usedAt: new Date() });
     }
 }

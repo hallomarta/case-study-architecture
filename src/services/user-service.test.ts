@@ -436,15 +436,18 @@ describe('UserService', () => {
             repo.findByEmail.mockResolvedValue(
                 makeUser({ password: 'malformed-hash' })
             );
-            // The real PasswordManagerService would return false for this, 
+            // The real PasswordManagerService would return false for this,
             // but we are using a mock here.
             passwordManager.compare.mockResolvedValue(false);
 
             await expect(
                 service.authenticate('alice@example.com', 'Password1')
             ).rejects.toThrow(UnauthorizedError);
-            
-            expect(passwordManager.compare).toHaveBeenCalledWith('malformed-hash', 'Password1');
+
+            expect(passwordManager.compare).toHaveBeenCalledWith(
+                'malformed-hash',
+                'Password1'
+            );
         });
 
         it('uses a generic error message that does not reveal which field failed', async () => {
@@ -499,7 +502,7 @@ describe('UserService', () => {
             await expect(
                 service.authenticate('alice@example.com', 'Password1')
             ).rejects.toThrow('Unique constraint failed');
-            
+
             expect(refreshTokenRepo.create).toHaveBeenCalledTimes(2);
         });
 

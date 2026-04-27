@@ -45,8 +45,8 @@ describe('Swagger Documentation', () => {
         expect(response.body.components.securitySchemes).toHaveProperty(
             'bearerAuth'
         );
-        expect(
-            response.body.components.securitySchemes.bearerAuth.scheme
-        ).toBe('bearer');
+        expect(response.body.components.securitySchemes.bearerAuth.scheme).toBe(
+            'bearer'
+        );
     });
 });

@@ -187,23 +187,27 @@ describe('UserController integration', () => {
         });
 
         it('returns 400 when password is not a string', async () => {
-            const res = await request(app).post('/users/register').send({
-                email: 'alice@example.com',
-                password: { pass: '123' },
-                firstName: 'Alice',
-                lastName: 'Smith',
-            });
+            const res = await request(app)
+                .post('/users/register')
+                .send({
+                    email: 'alice@example.com',
+                    password: { pass: '123' },
+                    firstName: 'Alice',
+                    lastName: 'Smith',
+                });
 
             expect(res.status).toBe(400);
         });
 
         it('returns 400 when firstName is not a string', async () => {
-            const res = await request(app).post('/users/register').send({
-                email: 'alice@example.com',
-                password: 'Password1',
-                firstName: ['Alice'],
-                lastName: 'Smith',
-            });
+            const res = await request(app)
+                .post('/users/register')
+                .send({
+                    email: 'alice@example.com',
+                    password: 'Password1',
+                    firstName: ['Alice'],
+                    lastName: 'Smith',
+                });
 
             expect(res.status).toBe(400);
         });
@@ -229,7 +233,9 @@ describe('UserController integration', () => {
             });
 
             expect(res.status).toBe(400);
-            expect(res.body.error).toContain('property unknownField should not exist');
+            expect(res.body.error).toContain(
+                'property unknownField should not exist'
+            );
         });
 
         it('returns 409 when the email is already registered', async () => {

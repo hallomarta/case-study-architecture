@@ -21,7 +21,9 @@ describe('Docker Compose Configuration', () => {
             // If docker-compose is not installed in the environment, we might want to skip this test
             // instead of failing it, but for this task I'll assume it's available or should be checked.
             if (error.message.includes('not found')) {
-                console.warn('docker-compose not found, skipping rendering test');
+                console.warn(
+                    'docker-compose not found, skipping rendering test'
+                );
                 return;
             }
             throw error;
