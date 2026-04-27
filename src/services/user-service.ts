@@ -434,9 +434,16 @@ export class UserServiceImpl implements UserService {
             return;
         }
 
+        // Revoke or invalidate previous reset tokens when a new one is requested
+        await this.passwordResetTokenRepository.revokeAllForUser(user.id);
+
         const token = crypto.randomBytes(32).toString('hex');
         const tokenHash = this.hashToken(token);
-        const expiresAt = new Date(Date.now() + 3600000); // 1 hour expiration
+        const expiryMs = parseInt(
+            process.env.PASSWORD_RESET_EXPIRY_MS || '3600000',
+            10
+        );
+        const expiresAt = new Date(Date.now() + expiryMs);
 
         await this.passwordResetTokenRepository.create({
             userId: user.id,
@@ -482,7 +489,11 @@ export class UserServiceImpl implements UserService {
             storedToken.userId,
             hashedPassword
         );
-        await this.passwordResetTokenRepository.markAsUsed(storedToken.id);
+
+        // Revoke all existing reset tokens when one is successfully used
+        await this.passwordResetTokenRepository.revokeAllForUser(
+            storedToken.userId
+        );
 
         // Revoke all refresh tokens for the user upon password reset
         await this.refreshTokenRepository.revokeAllForUser(storedToken.userId);

@@ -298,7 +298,12 @@ Interactive Swagger UI is available at `/docs` and the raw OpenAPI JSON specific
 
 ### Password Reset Delivery
 
-The password reset flow is minimally functional. When a reset is requested, a plaintext token is generated and passed to a `PasswordResetTokenDelivery` abstraction. For demonstration purposes, the `LogPasswordResetTokenDelivery` implementation logs the token to the console. In a production environment, this would be replaced with an email service.
+The password reset flow is hardened and minimally functional. When a reset is requested, a secure token is generated, hashed before storage, and passed to a `PasswordResetTokenDelivery` abstraction.
+
+**Development-only Implementation:**
+For demonstration and testing purposes, the `LogPasswordResetTokenDelivery` implementation logs the token to the console. This allows developers to test the full flow without needing a real mail server.
+
+In a production environment (detected via `NODE_ENV=production`), plaintext tokens are **never** logged to the console, and this service would be replaced with a real email provider implementation.
 
 ### Request Validation
 

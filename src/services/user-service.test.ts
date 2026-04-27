@@ -95,6 +95,7 @@ function makeMockPasswordResetTokenRepository(
         create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
         findByTokenHash: jest.fn().mockResolvedValue(null),
         markAsUsed: jest.fn().mockResolvedValue(undefined),
+        revokeAllForUser: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<PasswordResetTokenRepository>;
 }
@@ -693,6 +694,9 @@ describe('UserService', () => {
             await service.requestPasswordReset('alice@example.com');
 
             expect(repo.findByEmail).toHaveBeenCalledWith('alice@example.com');
+            expect(
+                passwordResetTokenRepo.revokeAllForUser
+            ).toHaveBeenCalledWith(user.id);
             expect(passwordResetTokenRepo.create).toHaveBeenCalledWith(
                 expect.objectContaining({
                     userId: user.id,
@@ -750,9 +754,9 @@ describe('UserService', () => {
                 user.id,
                 'new-salt.new-hash'
             );
-            expect(passwordResetTokenRepo.markAsUsed).toHaveBeenCalledWith(
-                'token-id'
-            );
+            expect(
+                passwordResetTokenRepo.revokeAllForUser
+            ).toHaveBeenCalledWith(user.id);
             expect(refreshTokenRepo.revokeAllForUser).toHaveBeenCalledWith(
                 user.id
             );

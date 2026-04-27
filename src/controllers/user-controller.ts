@@ -4,7 +4,10 @@ import { UserService } from '../services/user-service';
 import { AppError } from '../lib/errors';
 import { authMiddleware } from '../middleware/auth-middleware';
 import { JwtPayload } from '../middleware/auth-middleware';
-import { loginRateLimiter } from '../middleware/rate-limit-middleware';
+import {
+    loginRateLimiter,
+    passwordResetRateLimiter,
+} from '../middleware/rate-limit-middleware';
 import { validationMiddleware } from '../middleware/validation-middleware';
 import { RegisterUserRequest } from '../dtos/register-user.dto';
 import { LoginRequest } from '../dtos/login.dto';
@@ -48,6 +51,7 @@ export class UserController {
         );
         this.router.post(
             '/password-reset/request',
+            passwordResetRateLimiter,
             validationMiddleware(PasswordResetRequest),
             this.requestPasswordReset.bind(this)
         );

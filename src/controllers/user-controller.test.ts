@@ -83,6 +83,7 @@ function makeMockPasswordResetTokenRepository(
         create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
         findByTokenHash: jest.fn().mockResolvedValue(null),
         markAsUsed: jest.fn().mockResolvedValue(undefined),
+        revokeAllForUser: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<PasswordResetTokenRepository>;
 }

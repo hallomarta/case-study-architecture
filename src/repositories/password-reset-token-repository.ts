@@ -13,6 +13,7 @@ export interface PasswordResetTokenRepository {
     create(data: CreatePasswordResetTokenDto): Promise<PasswordResetToken>;
     findByTokenHash(tokenHash: string): Promise<PasswordResetToken | null>;
     markAsUsed(id: string): Promise<void>;
+    revokeAllForUser(userId: string): Promise<void>;
 }
 
 @injectable()
@@ -40,5 +41,12 @@ export class PasswordResetTokenRepositoryImpl
 
     async markAsUsed(id: string): Promise<void> {
         await this.repo.update(id, { usedAt: new Date() });
+    }
+
+    async revokeAllForUser(userId: string): Promise<void> {
+        await this.repo.update(
+            { userId },
+            { usedAt: new Date() }
+        );
     }
 }
