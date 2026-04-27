@@ -51,12 +51,13 @@ export interface RefreshTokenPayload {
     userId: string;
 }
 
-function isRefreshTokenPayload(payload: any): payload is RefreshTokenPayload {
+function isRefreshTokenPayload(payload: unknown): payload is RefreshTokenPayload {
+    const p = payload as Record<string, unknown>;
     return (
         payload !== null &&
         typeof payload === 'object' &&
-        typeof payload.userId === 'string' &&
-        payload.userId.trim().length > 0
+        typeof p.userId === 'string' &&
+        p.userId.trim().length > 0
     );
 }
 
@@ -232,7 +233,7 @@ export class UserServiceImpl implements UserService {
             throw new Error('JWT_REFRESH_SECRET environment variable is not set');
         }
 
-        let decoded: any;
+        let decoded: unknown;
         try {
             decoded = jwt.verify(refreshToken, secret);
         } catch (error) {

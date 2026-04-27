@@ -1,11 +1,12 @@
+import { Express } from 'express';
 import request from 'supertest';
 import { createApp } from './app';
 import { UserController } from './controllers/user-controller';
 import { UserService } from './services/user-service';
 
 describe('Swagger Documentation', () => {
-    let app: any;
-    let mockUserService: any;
+    let app: Express;
+    let mockUserService: UserService;
 
     beforeEach(() => {
         mockUserService = {} as UserService;

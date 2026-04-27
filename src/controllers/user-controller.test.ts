@@ -12,6 +12,7 @@
  */
 
 import 'reflect-metadata';
+import { Express } from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
@@ -23,6 +24,8 @@ import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import { User } from '../entities/user';
+import { RefreshToken } from '../entities/refresh-token';
+import { PasswordResetToken } from '../entities/password-reset-token';
 import { createApp } from '../app';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -110,7 +113,7 @@ describe('UserController integration', () => {
     let repo: jest.Mocked<UserRepository>;
     let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
     let passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>;
-    let app: any;
+    let app: Express;
     let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
@@ -326,7 +329,7 @@ describe('UserController integration', () => {
                 userId: mockUser.id,
                 expiresAt: new Date(Date.now() + 100000),
                 createdAt: new Date(),
-            } as any);
+            } as RefreshToken);
             repo.findById.mockResolvedValue(mockUser);
 
             const res = await request(app).post('/users/refresh-token').send({
@@ -351,7 +354,7 @@ describe('UserController integration', () => {
 
     describe('POST /users/logout', () => {
         it('returns 204 on successful logout', async () => {
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({ id: 'rt-id' } as any);
+            refreshTokenRepo.findByTokenHash.mockResolvedValue({ id: 'rt-id' } as RefreshToken);
 
             const res = await request(app).post('/users/logout').send({
                 refreshToken: 'some-token',
@@ -633,7 +636,7 @@ describe('UserController integration', () => {
                 userId: 'user-uuid-1',
                 expiresAt: new Date(Date.now() + 3600000),
                 usedAt: undefined,
-            } as any);
+            } as PasswordResetToken);
 
             const res = await request(app)
                 .post('/users/password-reset/confirm')

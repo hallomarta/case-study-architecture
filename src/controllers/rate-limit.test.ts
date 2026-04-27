@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { Express } from 'express';
 import request from 'supertest';
 import { UserController } from './user-controller';
 import { UserServiceImpl } from '../services/user-service';
@@ -6,12 +7,16 @@ import { PasswordManagerServiceImpl } from '../services/password-manager-service
 import { LogPasswordResetTokenDelivery } from '../services/password-reset-token-delivery';
 import { createApp } from '../app';
 import { PasswordManagerService } from '../services/password-manager-service';
+import { UserRepository } from '../repositories/user-repository';
+import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
+import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
+import { User } from '../entities/user';
 
 describe('Login Rate Limiting', () => {
-    let app: any;
-    let repo: any;
-    let refreshTokenRepo: any;
-    let passwordResetTokenRepo: any;
+    let app: Express;
+    let repo: jest.Mocked<UserRepository>;
+    let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
+    let passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>;
     let passwordManager: PasswordManagerService;
 
     beforeEach(() => {
@@ -24,23 +29,26 @@ describe('Login Rate Limiting', () => {
             findByEmail: jest.fn(),
             findById: jest.fn(),
             create: jest.fn(),
-        };
+            update: jest.fn(),
+            updatePassword: jest.fn(),
+        } as unknown as jest.Mocked<UserRepository>;
         refreshTokenRepo = {
             create: jest.fn(),
             findByTokenHash: jest.fn(),
             revoke: jest.fn(),
-        };
+            revokeAllForUser: jest.fn(),
+        } as unknown as jest.Mocked<RefreshTokenRepository>;
         passwordResetTokenRepo = {
             create: jest.fn(),
             findByTokenHash: jest.fn(),
             markAsUsed: jest.fn(),
-        };
+        } as unknown as jest.Mocked<PasswordResetTokenRepository>;
         passwordManager = new PasswordManagerServiceImpl();
         const delivery = new LogPasswordResetTokenDelivery();
         const userService = new UserServiceImpl(
-            repo as any,
-            refreshTokenRepo as any,
-            passwordResetTokenRepo as any,
+            repo,
+            refreshTokenRepo,
+            passwordResetTokenRepo,
             delivery,
             passwordManager,
         );
@@ -94,7 +102,7 @@ describe('Login Rate Limiting', () => {
         const email = `success-${Date.now()}@example.com`;
         const password = 'Password1';
         const hash = await passwordManager.toHash(password);
-        repo.findByEmail.mockResolvedValue({ id: '1', email, password: hash });
+        repo.findByEmail.mockResolvedValue({ id: '1', email, password: hash } as User);
 
         const limit = parseInt(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10', 10);
 
@@ -132,7 +140,7 @@ describe('Login Rate Limiting', () => {
     it('does not apply rate limiting to registration', async () => {
         const email = `reg-${Date.now()}@example.com`;
         repo.findByEmail.mockResolvedValue(null);
-        repo.create.mockResolvedValue({ id: '1', email });
+        repo.create.mockResolvedValue({ id: '1', email } as User);
 
         const limit = parseInt(process.env.LOGIN_RATE_LIMIT_MAX_ATTEMPTS || '10', 10);
 

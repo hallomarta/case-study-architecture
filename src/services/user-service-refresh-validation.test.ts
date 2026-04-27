@@ -7,6 +7,7 @@ import { PasswordResetTokenRepository } from '../repositories/password-reset-tok
 import { PasswordManagerService } from './password-manager-service';
 import { LogPasswordResetTokenDelivery } from './password-reset-token-delivery';
 import { User } from '../entities/user';
+import { RefreshToken } from '../entities/refresh-token';
 import { UnauthorizedError } from '../lib/errors';
 
 function makeUser(overrides: Partial<User> = {}): User {
@@ -106,7 +107,7 @@ describe('UserService - Refresh Token Validation', () => {
             tokenHash: 'some-hash',
             expiresAt: new Date(Date.now() + 100000),
             createdAt: new Date(),
-        } as any);
+        } as RefreshToken);
 
         await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
         await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
@@ -120,7 +121,7 @@ describe('UserService - Refresh Token Validation', () => {
             tokenHash: 'some-hash',
             expiresAt: new Date(Date.now() + 100000),
             createdAt: new Date(),
-        } as any);
+        } as RefreshToken);
 
         await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
         await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
@@ -134,7 +135,7 @@ describe('UserService - Refresh Token Validation', () => {
             tokenHash: 'some-hash',
             expiresAt: new Date(Date.now() + 100000),
             createdAt: new Date(),
-        } as any);
+        } as RefreshToken);
 
         await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
         await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');
@@ -150,7 +151,7 @@ describe('UserService - Refresh Token Validation', () => {
             tokenHash: 'some-hash',
             expiresAt: new Date(Date.now() + 100000),
             createdAt: new Date(),
-        } as any);
+        } as RefreshToken);
 
         await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
         await expect(service.refresh(refreshToken)).rejects.toThrow('Invalid refresh token');

@@ -8,6 +8,8 @@ import { PasswordResetTokenRepository } from '../repositories/password-reset-tok
 import { PasswordManagerService } from './password-manager-service';
 import { PasswordResetTokenDelivery } from './password-reset-token-delivery';
 import { User } from '../entities/user';
+import { RefreshToken } from '../entities/refresh-token';
+import { PasswordResetToken } from '../entities/password-reset-token';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
 import { JwtPayload } from '../middleware/auth-middleware';
 
@@ -374,7 +376,7 @@ describe('UserService', () => {
                 tokenHash: 'some-hash',
                 expiresAt: new Date(Date.now() + 100000),
                 createdAt: new Date(),
-            } as any);
+            } as RefreshToken);
             repo.findById.mockResolvedValue(mockUser);
 
             const result = await service.refresh(refreshToken);
@@ -401,7 +403,7 @@ describe('UserService', () => {
                 expiresAt: new Date(Date.now() + 100000),
                 revokedAt: new Date(),
                 createdAt: new Date(),
-            } as any);
+            } as RefreshToken);
 
             await expect(service.refresh(refreshToken)).rejects.toThrow(UnauthorizedError);
         });
@@ -414,7 +416,7 @@ describe('UserService', () => {
             const refreshToken = 'some-refresh-token';
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',
-            } as any);
+            } as RefreshToken);
 
             await service.logout(refreshToken);
 
@@ -590,7 +592,7 @@ describe('UserService', () => {
                 expiresAt: new Date(Date.now() + 3600000),
                 usedAt: undefined,
             };
-            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(token as any);
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(token as PasswordResetToken);
             passwordManager.toHash.mockResolvedValue('new-salt.new-hash');
 
             await service.confirmPasswordReset('valid-token', 'NewPassword1');
@@ -618,7 +620,7 @@ describe('UserService', () => {
             passwordResetTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'token-id',
                 usedAt: new Date(),
-            } as any);
+            } as PasswordResetToken);
 
             await expect(
                 service.confirmPasswordReset('used-token', 'NewPassword1'),
@@ -629,7 +631,7 @@ describe('UserService', () => {
             passwordResetTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'token-id',
                 expiresAt: new Date(Date.now() - 3600000),
-            } as any);
+            } as PasswordResetToken);
 
             await expect(
                 service.confirmPasswordReset('expired-token', 'NewPassword1'),
