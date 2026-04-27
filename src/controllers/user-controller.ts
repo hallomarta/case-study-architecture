@@ -131,26 +131,34 @@ export class UserController {
     }
 
     // ── PUT /profile ──────────────────────────────────────────────────────────
-
     private async updateProfile(req: Request, res: Response): Promise<void> {
         try {
             const user = res.locals.user as JwtPayload;
             const { firstName, lastName } = req.body ?? {};
 
-            // At least one of firstName or lastName must be present
-            if (firstName === undefined && lastName === undefined) {
+            const updateData: { firstName?: string; lastName?: string } = {};
+
+            if (firstName !== undefined) {
+                if (typeof firstName !== 'string' || firstName.trim().length === 0) {
+                    res.status(400).json({ error: 'firstName must be a non-empty string' });
+                    return;
+                }
+                updateData.firstName = firstName.trim();
+            }
+
+            if (lastName !== undefined) {
+                if (typeof lastName !== 'string' || lastName.trim().length === 0) {
+                    res.status(400).json({ error: 'lastName must be a non-empty string' });
+                    return;
+                }
+                updateData.lastName = lastName.trim();
+            }
+
+            if (Object.keys(updateData).length === 0) {
                 res.status(400).json({
                     error: 'At least one of firstName or lastName must be provided',
                 });
                 return;
-            }
-
-            const updateData: { firstName?: string; lastName?: string } = {};
-            if (firstName !== undefined) {
-                updateData.firstName = firstName;
-            }
-            if (lastName !== undefined) {
-                updateData.lastName = lastName;
             }
 
             const profile = await this.userService.updateProfile(user.userId, updateData);

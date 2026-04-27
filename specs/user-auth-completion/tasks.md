@@ -22,13 +22,13 @@
   - [x] 3.7 Preserve `401 Token expired` for expired tokens
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
 
-- [ ] 4. Tighten profile update validation
-  - [ ] 4.1 Require at least one of `firstName` or `lastName` in `PUT /users/profile`
-  - [ ] 4.2 Reject non-string `firstName` values with HTTP 400
-  - [ ] 4.3 Reject non-string `lastName` values with HTTP 400
-  - [ ] 4.4 Reject empty or whitespace-only `firstName` / `lastName` values with HTTP 400
-  - [ ] 4.5 Build update DTOs from only validated `firstName` and `lastName`, ignoring unknown fields
-  - [ ] 4.6 Add tests proving invalid profile update payloads do not call the update operation
+- [x] 4. Tighten profile update validation
+  - [x] 4.1 Require at least one of `firstName` or `lastName` in `PUT /users/profile`
+  - [x] 4.2 Reject non-string `firstName` values with HTTP 400
+  - [x] 4.3 Reject non-string `lastName` values with HTTP 400
+  - [x] 4.4 Reject empty or whitespace-only `firstName` / `lastName` values with HTTP 400
+  - [x] 4.5 Build update DTOs from only validated `firstName` and `lastName`, ignoring unknown fields
+  - [x] 4.6 Add tests proving invalid profile update payloads do not call the update operation
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
 - [ ] 5. Add real integration tests for the README endpoints

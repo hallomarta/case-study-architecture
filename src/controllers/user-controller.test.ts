@@ -383,7 +383,95 @@ describe('UserController integration', () => {
                 .send({});
 
             expect(res.status).toBe(400);
-            expect(res.body).toHaveProperty('error');
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        // New validation requirements from Task 4
+
+        it('returns 400 when firstName is not a string', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ firstName: 123 });
+
+            expect(res.status).toBe(400);
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        it('returns 400 when lastName is not a string', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ lastName: true });
+
+            expect(res.status).toBe(400);
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        it('returns 400 when firstName is an empty string', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ firstName: '' });
+
+            expect(res.status).toBe(400);
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        it('returns 400 when firstName is only whitespace', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ firstName: '   ' });
+
+            expect(res.status).toBe(400);
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        it('returns 400 when lastName is an empty string', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ lastName: '' });
+
+            expect(res.status).toBe(400);
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        it('returns 400 when lastName is only whitespace', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ lastName: ' \t\n ' });
+
+            expect(res.status).toBe(400);
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+
+        it('ignores unknown fields in the update payload', async () => {
+            repo.findById.mockResolvedValue(makeUser());
+            repo.update.mockResolvedValue(makeUser({ firstName: 'Alicia' }));
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ firstName: 'Alicia', admin: true });
+
+            expect(res.status).toBe(200);
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', { firstName: 'Alicia' });
         });
 
         // Requirement 7.3 — missing JWT
