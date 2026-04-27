@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import jwt from 'jsonwebtoken';
 
 import { UserServiceImpl, RegisterUserDto, UpdateProfileDto } from './user-service';
 import { UserRepository } from '../repositories/user-repository';
@@ -156,15 +157,22 @@ describe('UserService', () => {
 
     describe('authenticate', () => {
         it('returns a JWT token for valid credentials', async () => {
-            repo.findByEmail.mockResolvedValue(makeUser());
+            const secret = 'test-secret';
+            process.env.JWT_SECRET = secret;
+            const mockUser = makeUser();
+            repo.findByEmail.mockResolvedValue(mockUser);
             passwordManager.compare.mockResolvedValue(true);
 
             const result = await service.authenticate('alice@example.com', 'Password1');
 
             expect(result).toHaveProperty('token');
             expect(typeof result.token).toBe('string');
-            // JWT has three dot-separated segments
-            expect(result.token.split('.')).toHaveLength(3);
+
+            const decoded = jwt.verify(result.token, secret) as any;
+            expect(decoded.userId).toBe(mockUser.id);
+            expect(decoded.email).toBe(mockUser.email);
+
+            delete process.env.JWT_SECRET;
         });
 
         it('throws UnauthorizedError when the email is not found', async () => {

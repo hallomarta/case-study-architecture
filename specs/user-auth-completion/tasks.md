@@ -46,16 +46,16 @@
   - [x] 5.12 Assert the tested endpoint paths are exactly `/users/register`, `/users/login`, `/users/profile`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10_
 
-- [ ] 6. Update existing tests impacted by route and JWT changes
-  - [ ] 6.1 Update controller tests to use `/users` only if they remain in the suite
-  - [ ] 6.2 Remove or rewrite tests that duplicate custom JWT signing helpers unnecessarily
-  - [ ] 6.3 Fix lint warnings in `src/middleware/auth-middleware.test.ts`
+- [x] 6. Update existing tests impacted by route and JWT changes
+  - [x] 6.1 Update controller tests to use `/users` only if they remain in the suite
+  - [x] 6.2 Remove or rewrite tests that duplicate custom JWT signing helpers unnecessarily
+  - [x] 6.3 Fix lint warnings in `src/middleware/auth-middleware.test.ts`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.1, 5.2, 6.3_
 
-- [ ] 7. Verify completion
-  - [ ] 7.1 Run `yarn build`
-  - [ ] 7.2 Run `yarn test --runInBand`
-  - [ ] 7.3 Run `yarn lint`
-  - [ ] 7.4 Run coverage and confirm service-level coverage remains at or above 80%
-  - [ ] 7.5 Confirm the completion spec's tasks can be checked off without relying on README bonus items
+- [x] 7. Verify completion
+  - [x] 7.1 Run `yarn build`
+  - [x] 7.2 Run `yarn test --runInBand`
+  - [x] 7.3 Run `yarn lint`
+  - [x] 7.4 Run coverage and confirm service-level coverage remains at or above 80%
+  - [x] 7.5 Confirm the completion spec's tasks can be checked off without relying on README bonus items
   - _Requirements: 6.1, 6.2, 6.3, 6.4_

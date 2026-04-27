@@ -9,7 +9,6 @@
  */
 
 import 'reflect-metadata';
-import express, { json } from 'express';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
@@ -18,6 +17,7 @@ import { UserServiceImpl } from '../services/user-service';
 import { PasswordManagerServiceImpl } from '../services/password-manager-service';
 import { UserRepository } from '../repositories/user-repository';
 import { User } from '../entities/user';
+import { createApp } from '../app';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -60,10 +60,7 @@ function buildApp(repo: jest.Mocked<UserRepository>) {
     const userService = new UserServiceImpl(repo, passwordManager);
     const controller = new UserController(userService);
 
-    const app = express();
-    app.use(json());
-    app.use('/users', controller.router);
-    return app;
+    return createApp(controller);
 }
 
 // ─── Test suite ───────────────────────────────────────────────────────────────
