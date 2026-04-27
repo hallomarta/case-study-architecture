@@ -317,16 +317,10 @@ export class UserServiceImpl implements UserService {
         }
 
         const tokenHash = this.hashToken(refreshToken);
-        const storedToken = await this.refreshTokenRepository.findByTokenHash(
-            tokenHash
-        );
+        const storedToken =
+            await this.refreshTokenRepository.findActiveByTokenHash(tokenHash);
 
-        if (
-            !storedToken ||
-            storedToken.revokedAt ||
-            storedToken.expiresAt < new Date() ||
-            storedToken.userId !== decoded.userId
-        ) {
+        if (!storedToken || storedToken.userId !== decoded.userId) {
             throw new UnauthorizedError('Invalid refresh token');
         }
 
@@ -348,13 +342,7 @@ export class UserServiceImpl implements UserService {
         }
 
         const tokenHash = this.hashToken(refreshToken);
-        const storedToken = await this.refreshTokenRepository.findByTokenHash(
-            tokenHash
-        );
-
-        if (storedToken) {
-            await this.refreshTokenRepository.revoke(storedToken.id);
-        }
+        await this.refreshTokenRepository.revokeByTokenHash(tokenHash);
     }
 
     async getProfile(userId: string): Promise<UserProfileDto> {

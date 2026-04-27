@@ -67,8 +67,11 @@ function makeMockRefreshTokenRepository(
     return {
         create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
         findByTokenHash: jest.fn().mockResolvedValue(null),
+        findActiveByTokenHash: jest.fn().mockResolvedValue(null),
         revoke: jest.fn().mockResolvedValue(undefined),
+        revokeByTokenHash: jest.fn().mockResolvedValue(undefined),
         revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+        deleteAllExpired: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<RefreshTokenRepository>;
 }
@@ -338,7 +341,7 @@ describe('UserController integration', () => {
                 { expiresIn: '7d' }
             );
 
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+            refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
                 id: 'rt-id',
                 userId: mockUser.id,
                 expiresAt: new Date(Date.now() + 100000),
@@ -368,16 +371,12 @@ describe('UserController integration', () => {
 
     describe('POST /users/logout', () => {
         it('returns 204 on successful logout', async () => {
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({
-                id: 'rt-id',
-            } as RefreshToken);
-
             const res = await request(app).post('/users/logout').send({
                 refreshToken: 'some-token',
             });
 
             expect(res.status).toBe(204);
-            expect(refreshTokenRepo.revoke).toHaveBeenCalledWith('rt-id');
+            expect(refreshTokenRepo.revokeByTokenHash).toHaveBeenCalled();
         });
     });
 

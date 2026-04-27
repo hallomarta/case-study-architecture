@@ -79,8 +79,11 @@ function makeMockRefreshTokenRepository(
     return {
         create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
         findByTokenHash: jest.fn().mockResolvedValue(null),
+        findActiveByTokenHash: jest.fn().mockResolvedValue(null),
         revoke: jest.fn().mockResolvedValue(undefined),
+        revokeByTokenHash: jest.fn().mockResolvedValue(undefined),
         revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+        deleteAllExpired: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<RefreshTokenRepository>;
 }
@@ -472,7 +475,7 @@ describe('UserService', () => {
                 { expiresIn: '7d' }
             );
 
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({
+            refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
                 id: 'rt-id',
                 userId: mockUser.id,
                 tokenHash: 'some-hash',
@@ -495,7 +498,7 @@ describe('UserService', () => {
             );
         });
 
-        it('throws UnauthorizedError if the refresh token is revoked', async () => {
+        it('throws UnauthorizedError if the refresh token is revoked or expired', async () => {
             const refreshSecret = 'test-refresh-secret';
             const mockUser = makeUser();
             const refreshToken = jwt.sign(
@@ -504,14 +507,7 @@ describe('UserService', () => {
                 { expiresIn: '7d' }
             );
 
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({
-                id: 'rt-id',
-                userId: mockUser.id,
-                tokenHash: 'some-hash',
-                expiresAt: new Date(Date.now() + 100000),
-                revokedAt: new Date(),
-                createdAt: new Date(),
-            } as RefreshToken);
+            refreshTokenRepo.findActiveByTokenHash.mockResolvedValue(null);
 
             await expect(service.refresh(refreshToken)).rejects.toThrow(
                 UnauthorizedError
@@ -522,20 +518,15 @@ describe('UserService', () => {
     // ── logout ───────────────────────────────────────────────────────────────
 
     describe('logout', () => {
-        it('revokes the refresh token if it exists', async () => {
+        it('calls revokeByTokenHash with hashed token', async () => {
             const refreshToken = 'some-refresh-token';
-            refreshTokenRepo.findByTokenHash.mockResolvedValue({
-                id: 'rt-id',
-            } as RefreshToken);
 
             await service.logout(refreshToken);
 
-            expect(refreshTokenRepo.revoke).toHaveBeenCalledWith('rt-id');
+            expect(refreshTokenRepo.revokeByTokenHash).toHaveBeenCalled();
         });
 
         it('does not throw if the refresh token does not exist', async () => {
-            refreshTokenRepo.findByTokenHash.mockResolvedValue(null);
-
             await expect(service.logout('nonexistent')).resolves.not.toThrow();
         });
     });

@@ -51,8 +51,11 @@ function makeMockRefreshTokenRepository(
     return {
         create: jest.fn().mockResolvedValue({ id: 'rt-id' }),
         findByTokenHash: jest.fn().mockResolvedValue(null),
+        findActiveByTokenHash: jest.fn().mockResolvedValue(null),
         revoke: jest.fn().mockResolvedValue(undefined),
+        revokeByTokenHash: jest.fn().mockResolvedValue(undefined),
         revokeAllForUser: jest.fn().mockResolvedValue(undefined),
+        deleteAllExpired: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<RefreshTokenRepository>;
 }
@@ -103,7 +106,7 @@ describe('UserService - Refresh Token Validation', () => {
 
     it('throws UnauthorizedError for a signed refresh token with no userId', async () => {
         const refreshToken = jwt.sign({}, refreshSecret);
-        refreshTokenRepo.findByTokenHash.mockResolvedValue({
+        refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
             id: 'rt-id',
             userId: 'some-user-id',
             tokenHash: 'some-hash',
@@ -121,7 +124,7 @@ describe('UserService - Refresh Token Validation', () => {
 
     it('throws UnauthorizedError for a signed refresh token with empty userId', async () => {
         const refreshToken = jwt.sign({ userId: '' }, refreshSecret);
-        refreshTokenRepo.findByTokenHash.mockResolvedValue({
+        refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
             id: 'rt-id',
             userId: 'some-user-id',
             tokenHash: 'some-hash',
@@ -139,7 +142,7 @@ describe('UserService - Refresh Token Validation', () => {
 
     it('throws UnauthorizedError for a signed refresh token with non-string userId', async () => {
         const refreshToken = jwt.sign({ userId: 123 }, refreshSecret);
-        refreshTokenRepo.findByTokenHash.mockResolvedValue({
+        refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
             id: 'rt-id',
             userId: 'some-user-id',
             tokenHash: 'some-hash',
@@ -162,7 +165,7 @@ describe('UserService - Refresh Token Validation', () => {
             refreshSecret
         );
 
-        refreshTokenRepo.findByTokenHash.mockResolvedValue({
+        refreshTokenRepo.findActiveByTokenHash.mockResolvedValue({
             id: 'rt-id',
             userId: 'different-user-id',
             tokenHash: 'some-hash',
