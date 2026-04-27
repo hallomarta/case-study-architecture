@@ -31,19 +31,19 @@
   - [x] 4.6 Add tests proving invalid profile update payloads do not call the update operation
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 5. Add real integration tests for the README endpoints
-  - [ ] 5.1 Build integration tests with Supertest against `createApp`
-  - [ ] 5.2 Use a real test `DataSource` and real `UserRepositoryImpl`
-  - [ ] 5.3 Use real `UserServiceImpl`, `PasswordManagerServiceImpl`, and `UserController`
-  - [ ] 5.4 Cover successful registration and assert the stored password is hashed
-  - [ ] 5.5 Cover duplicate registration returning HTTP 409
-  - [ ] 5.6 Cover registration validation failures returning HTTP 400
-  - [ ] 5.7 Cover successful login returning a JWT signed with `JWT_SECRET`
-  - [ ] 5.8 Cover unknown email and wrong password returning the same generic HTTP 401 response
-  - [ ] 5.9 Cover authenticated profile retrieval returning the persisted profile
-  - [ ] 5.10 Cover authenticated profile update persisting and returning updated values
-  - [ ] 5.11 Cover missing, malformed, wrong-secret, and expired JWT failures on protected endpoints
-  - [ ] 5.12 Assert the tested endpoint paths are exactly `/users/register`, `/users/login`, `/users/profile`
+- [x] 5. Add real integration tests for the README endpoints
+  - [x] 5.1 Build integration tests with Supertest against `createApp`
+  - [x] 5.2 Use a real test `DataSource` and real `UserRepositoryImpl`
+  - [x] 5.3 Use real `UserServiceImpl`, `PasswordManagerServiceImpl`, and `UserController`
+  - [x] 5.4 Cover successful registration and assert the stored password is hashed
+  - [x] 5.5 Cover duplicate registration returning HTTP 409
+  - [x] 5.6 Cover registration validation failures returning HTTP 400
+  - [x] 5.7 Cover successful login returning a JWT signed with `JWT_SECRET`
+  - [x] 5.8 Cover unknown email and wrong password returning the same generic HTTP 401 response
+  - [x] 5.9 Cover authenticated profile retrieval returning the persisted profile
+  - [x] 5.10 Cover authenticated profile update persisting and returning updated values
+  - [x] 5.11 Cover missing, malformed, wrong-secret, and expired JWT failures on protected endpoints
+  - [x] 5.12 Assert the tested endpoint paths are exactly `/users/register`, `/users/login`, `/users/profile`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10_
 
 - [ ] 6. Update existing tests impacted by route and JWT changes
