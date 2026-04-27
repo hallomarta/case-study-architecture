@@ -116,6 +116,17 @@ describe('Integration Tests (README endpoints)', () => {
             expect(response.body.error).toBe('Email already in use');
         });
 
+        it('should return 409 for duplicate registration (case-insensitive email)', async () => {
+            await request(app).post('/users/register').send(validRegistration).expect(201);
+
+            const response = await request(app)
+                .post('/users/register')
+                .send({ ...validRegistration, email: 'TEST@EXAMPLE.COM' })
+                .expect(409);
+
+            expect(response.body.error).toBe('Email already in use');
+        });
+
         it('should return 409 when a race condition occurs (database-level duplicate handling)', async () => {
             await request(app).post('/users/register').send(validRegistration).expect(201);
 
@@ -140,6 +151,8 @@ describe('Integration Tests (README endpoints)', () => {
                 { data: { ...validRegistration, password: 'short' }, error: 'Password must be at least 8 characters long' },
                 { data: { ...validRegistration, firstName: '' }, error: 'firstName is required' },
                 { data: { ...validRegistration, lastName: '' }, error: 'lastName is required' },
+                { data: { ...validRegistration, firstName: '   ' }, error: 'firstName is required' },
+                { data: { ...validRegistration, lastName: ' \t ' }, error: 'lastName is required' },
             ];
 
             for (const { data, error } of invalidRegistrations) {
@@ -177,6 +190,18 @@ describe('Integration Tests (README endpoints)', () => {
             const decoded = jwt.verify(response.body.token, JWT_SECRET) as any;
             expect(decoded.email).toBe('login@example.com');
             expect(decoded.userId).toBeDefined();
+        });
+
+        it('should login successfully with padded/differently cased email', async () => {
+            const response = await request(app)
+                .post('/users/login')
+                .send({
+                    email: '  LOGIN@example.com  ',
+                    password: 'Password1',
+                })
+                .expect(200);
+
+            expect(response.body.token).toBeDefined();
         });
 
         it('should return 401 for unknown email', async () => {

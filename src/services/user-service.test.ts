@@ -198,10 +198,39 @@ describe('UserService', () => {
             ).rejects.toThrow(BadRequestError);
         });
 
+        it('throws BadRequestError when firstName is only whitespace', async () => {
+            await expect(
+                service.register(makeRegisterDto({ firstName: '   ' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
         it('throws BadRequestError when lastName is missing', async () => {
             await expect(
                 service.register(makeRegisterDto({ lastName: '' })),
             ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when lastName is only whitespace', async () => {
+            await expect(
+                service.register(makeRegisterDto({ lastName: ' \t ' })),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('normalizes email and names before registration', async () => {
+            const dto = makeRegisterDto({
+                email: '  ALICE@example.com  ',
+                firstName: '  Alice  ',
+                lastName: '  Smith  ',
+            });
+            await service.register(dto);
+
+            expect(repo.findByEmail).toHaveBeenCalledWith('alice@example.com');
+            expect(repo.create).toHaveBeenCalledWith({
+                email: 'alice@example.com',
+                password: 'salt.hash',
+                firstName: 'Alice',
+                lastName: 'Smith',
+            });
         });
     });
 
@@ -253,6 +282,15 @@ describe('UserService', () => {
 
             expect(error).toBeInstanceOf(UnauthorizedError);
             expect(error.message).toBe('Invalid credentials');
+        });
+
+        it('normalizes email before authentication', async () => {
+            repo.findByEmail.mockResolvedValue(makeUser({ email: 'alice@example.com' }));
+            passwordManager.compare.mockResolvedValue(true);
+
+            await service.authenticate('  ALICE@example.com  ', 'Password1');
+
+            expect(repo.findByEmail).toHaveBeenCalledWith('alice@example.com');
         });
 
         it('throws BadRequestError when email or password is missing', async () => {
@@ -324,6 +362,34 @@ describe('UserService', () => {
 
             expect(result.firstName).toBe('Alicia');
             expect(result.lastName).toBe('Jones');
+        });
+
+        it('trims firstName and lastName during update', async () => {
+            const updatedUser = makeUser({ firstName: 'Alicia', lastName: 'Jones' });
+            repo.findById.mockResolvedValue(makeUser());
+            repo.update.mockResolvedValue(updatedUser);
+
+            await service.updateProfile('user-uuid-1', {
+                firstName: '  Alicia  ',
+                lastName: '  Jones  ',
+            });
+
+            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', {
+                firstName: 'Alicia',
+                lastName: 'Jones',
+            });
+        });
+
+        it('throws BadRequestError when firstName is only whitespace', async () => {
+            await expect(
+                service.updateProfile('user-uuid-1', { firstName: '   ' }),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError when lastName is only whitespace', async () => {
+            await expect(
+                service.updateProfile('user-uuid-1', { lastName: ' \n ' }),
+            ).rejects.toThrow(BadRequestError);
         });
 
         it('throws BadRequestError when neither firstName nor lastName is provided', async () => {

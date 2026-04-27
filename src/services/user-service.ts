@@ -4,6 +4,13 @@ import jwt from 'jsonwebtoken';
 
 import { TYPES } from '../lib/types';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
+import {
+    validateEmail,
+    validatePassword,
+    normalizeEmail,
+    normalizeName,
+    isValidName,
+} from '../lib/validation';
 import { UserRepository } from '../repositories/user-repository';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
@@ -40,46 +47,6 @@ export interface UserService {
     updateProfile(userId: string, data: UpdateProfileDto): Promise<UserProfileDto>;
 }
 
-// ─── Validation helpers ───────────────────────────────────────────────────────
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/**
- * Validates email format.
- * Returns an error message string if invalid, or null if valid.
- */
-function validateEmail(email: string): string | null {
-    if (!email || !EMAIL_REGEX.test(email)) {
-        return 'A valid email address is required';
-    }
-    return null;
-}
-
-/**
- * Validates password strength:
- *   - minimum 8 characters
- *   - at least one uppercase letter
- *   - at least one lowercase letter
- *   - at least one numeric digit
- *
- * Returns an error message string if invalid, or null if valid.
- */
-function validatePassword(password: string): string | null {
-    if (!password || password.length < 8) {
-        return 'Password must be at least 8 characters long';
-    }
-    if (!/[A-Z]/.test(password)) {
-        return 'Password must contain at least one uppercase letter';
-    }
-    if (!/[a-z]/.test(password)) {
-        return 'Password must contain at least one lowercase letter';
-    }
-    if (!/[0-9]/.test(password)) {
-        return 'Password must contain at least one numeric digit';
-    }
-    return null;
-}
-
 // ─── Mapper ───────────────────────────────────────────────────────────────────
 
 function toProfileDto(user: User): UserProfileDto {
@@ -104,12 +71,19 @@ export class UserServiceImpl implements UserService {
     ) {}
 
     async register(data: RegisterUserDto): Promise<UserProfileDto> {
-        const { email, password, firstName, lastName } = data;
+        const { email: rawEmail, password, firstName: rawFirstName, lastName: rawLastName } = data;
 
         // Validate required fields
-        if (!firstName || !lastName) {
-            throw new BadRequestError('firstName and lastName are required');
+        if (!isValidName(rawFirstName)) {
+            throw new BadRequestError('firstName is required');
         }
+        if (!isValidName(rawLastName)) {
+            throw new BadRequestError('lastName is required');
+        }
+
+        const email = normalizeEmail(rawEmail || '');
+        const firstName = normalizeName(rawFirstName);
+        const lastName = normalizeName(rawLastName);
 
         const emailError = validateEmail(email);
         if (emailError) {
@@ -167,7 +141,8 @@ export class UserServiceImpl implements UserService {
             throw new BadRequestError('Email and password are required');
         }
 
-        const user = await this.userRepository.findByEmail(email);
+        const normalizedEmail = normalizeEmail(email);
+        const user = await this.userRepository.findByEmail(normalizedEmail);
         if (!user) {
             throw new UnauthorizedError('Invalid credentials');
         }
@@ -200,8 +175,24 @@ export class UserServiceImpl implements UserService {
     }
 
     async updateProfile(userId: string, data: UpdateProfileDto): Promise<UserProfileDto> {
+        const updateData: UpdateProfileDto = {};
+
+        if (data.firstName !== undefined) {
+            if (!isValidName(data.firstName)) {
+                throw new BadRequestError('firstName must be a non-empty string');
+            }
+            updateData.firstName = normalizeName(data.firstName);
+        }
+
+        if (data.lastName !== undefined) {
+            if (!isValidName(data.lastName)) {
+                throw new BadRequestError('lastName must be a non-empty string');
+            }
+            updateData.lastName = normalizeName(data.lastName);
+        }
+
         // Validate that at least one field is provided
-        if (data.firstName === undefined && data.lastName === undefined) {
+        if (updateData.firstName === undefined && updateData.lastName === undefined) {
             throw new BadRequestError('At least one of firstName or lastName must be provided');
         }
 
@@ -212,7 +203,7 @@ export class UserServiceImpl implements UserService {
             throw new NotFoundError('User not found');
         }
 
-        const updated = await this.userRepository.update(userId, data);
+        const updated = await this.userRepository.update(userId, updateData);
         return toProfileDto(updated);
     }
 }
