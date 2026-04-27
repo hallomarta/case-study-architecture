@@ -3,6 +3,7 @@ import {
     IsNotEmpty,
     IsString,
     MinLength,
+    MaxLength,
     Matches,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -33,6 +34,7 @@ import { Transform } from 'class-transformer';
  */
 export class RegisterUserRequest {
     @IsEmail({}, { message: 'A valid email address is required' })
+    @MaxLength(255, { message: 'Email must not exceed 255 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim().toLowerCase() : value
     )
@@ -40,6 +42,7 @@ export class RegisterUserRequest {
 
     @IsString()
     @MinLength(8, { message: 'Password must be at least 8 characters long' })
+    @MaxLength(128, { message: 'Password must not exceed 128 characters' })
     @Matches(/[A-Z]/, {
         message: 'Password must contain at least one uppercase letter',
     })
@@ -53,6 +56,7 @@ export class RegisterUserRequest {
 
     @IsString()
     @IsNotEmpty({ message: 'firstName is required' })
+    @MaxLength(100, { message: 'First name must not exceed 100 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim() : value
     )
@@ -60,6 +64,7 @@ export class RegisterUserRequest {
 
     @IsString()
     @IsNotEmpty({ message: 'lastName is required' })
+    @MaxLength(100, { message: 'Last name must not exceed 100 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim() : value
     )

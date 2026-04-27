@@ -23,7 +23,7 @@ export class RefreshToken {
     user: User;
 
     @Index({ unique: true })
-    @Column()
+    @Column({ length: 255 })
     tokenHash: string;
 
     @Column()

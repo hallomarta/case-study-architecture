@@ -298,6 +298,10 @@ export class UserServiceImpl implements UserService {
             throw new BadRequestError('Refresh token is required');
         }
 
+        if (refreshToken.length > 1024) {
+            throw new UnauthorizedError('Invalid refresh token');
+        }
+
         const secret = process.env.JWT_REFRESH_SECRET;
         if (!secret) {
             throw new Error(
@@ -339,6 +343,10 @@ export class UserServiceImpl implements UserService {
     async logout(refreshToken: string): Promise<void> {
         if (!refreshToken) {
             throw new BadRequestError('Refresh token is required');
+        }
+
+        if (refreshToken.length > 1024) {
+            return; // Fail silently or ignore
         }
 
         const tokenHash = this.hashToken(refreshToken);
@@ -435,6 +443,10 @@ export class UserServiceImpl implements UserService {
     ): Promise<void> {
         if (!token) {
             throw new BadRequestError('Token is required');
+        }
+
+        if (token.length > 1024) {
+            throw new BadRequestError('Invalid or expired token');
         }
 
         const passwordError = validatePassword(newPassword);

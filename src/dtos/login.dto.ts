@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 /**
@@ -20,6 +20,7 @@ import { Transform } from 'class-transformer';
  */
 export class LoginRequest {
     @IsEmail({}, { message: 'A valid email address is required' })
+    @MaxLength(255, { message: 'Email must not exceed 255 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim().toLowerCase() : value
     )
@@ -27,5 +28,6 @@ export class LoginRequest {
 
     @IsString()
     @IsNotEmpty({ message: 'Password is required' })
+    @MaxLength(128, { message: 'Password must not exceed 128 characters' })
     password!: string;
 }

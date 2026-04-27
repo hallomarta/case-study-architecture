@@ -23,7 +23,7 @@ export class PasswordResetToken {
     user: User;
 
     @Index({ unique: true })
-    @Column()
+    @Column({ length: 255 })
     tokenHash: string;
 
     @Column()

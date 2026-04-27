@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 /**
  * @openapi
@@ -15,5 +15,6 @@ import { IsNotEmpty, IsString } from 'class-validator';
 export class RefreshTokenRequest {
     @IsString()
     @IsNotEmpty({ message: 'Refresh token is required' })
+    @MaxLength(1024, { message: 'Refresh token is too long' })
     refreshToken!: string;
 }

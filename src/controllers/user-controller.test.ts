@@ -574,7 +574,7 @@ describe('UserController integration', () => {
             expect(repo.update).not.toHaveBeenCalled();
         });
 
-        it('ignores unknown fields in the update payload', async () => {
+        it('rejects unknown fields in the update payload', async () => {
             repo.findById.mockResolvedValue(makeUser());
             repo.update.mockResolvedValue(makeUser({ firstName: 'Alicia' }));
             const token = buildToken('user-uuid-1', 'alice@example.com');
@@ -584,10 +584,8 @@ describe('UserController integration', () => {
                 .set('Authorization', `Bearer ${token}`)
                 .send({ firstName: 'Alicia', admin: true });
 
-            expect(res.status).toBe(200);
-            expect(repo.update).toHaveBeenCalledWith('user-uuid-1', {
-                firstName: 'Alicia',
-            });
+            expect(res.status).toBe(400);
+            expect(res.body.error).toContain('property admin should not exist');
         });
 
         // Requirement 7.3 — missing JWT

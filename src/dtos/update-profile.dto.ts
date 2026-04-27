@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsNotEmpty, ValidateIf } from 'class-validator';
+import { IsOptional, IsString, IsNotEmpty, ValidateIf, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 
 /**
@@ -17,6 +17,7 @@ export class UpdateProfileRequest {
     @IsOptional()
     @IsString({ message: 'firstName must be a non-empty string' })
     @IsNotEmpty({ message: 'firstName must be a non-empty string' })
+    @MaxLength(100, { message: 'First name must not exceed 100 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim() : value
     )
@@ -25,6 +26,7 @@ export class UpdateProfileRequest {
     @IsOptional()
     @IsString({ message: 'lastName must be a non-empty string' })
     @IsNotEmpty({ message: 'lastName must be a non-empty string' })
+    @MaxLength(100, { message: 'Last name must not exceed 100 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim() : value
     )

@@ -11,16 +11,16 @@ export class User {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ unique: true })
+    @Column({ length: 255, unique: true })
     email: string;
 
-    @Column()
+    @Column({ length: 255 })
     password: string; // stored as "<salt>.<hash>"
 
-    @Column()
+    @Column({ length: 100 })
     firstName: string;
 
-    @Column()
+    @Column({ length: 100 })
     lastName: string;
 
     @CreateDateColumn()

@@ -20,7 +20,23 @@ export function createApp(userController: UserController): Express {
         }
     }
 
-    app.use(json());
+    app.use(json({ limit: '10kb' }));
+
+    // Reject non-JSON requests for POST/PUT/PATCH
+    app.use((req, res, next) => {
+        if (
+            ['POST', 'PUT', 'PATCH'].includes(req.method) &&
+            req.headers['content-type'] &&
+            !req.is('json')
+        ) {
+            res.status(415).json({
+                error: 'Unsupported Media Type',
+                message: 'Content-Type must be application/json',
+            });
+            return;
+        }
+        next();
+    });
 
     // Swagger UI
     app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

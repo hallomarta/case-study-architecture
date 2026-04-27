@@ -7,7 +7,7 @@ export function validationMiddleware<T extends object>(dtoClass: new () => T) {
         const dtoInstance = plainToInstance(dtoClass, req.body ?? {});
         const errors = await validate(dtoInstance, {
             whitelist: true,
-            forbidNonWhitelisted: false,
+            forbidNonWhitelisted: true,
             stopAtFirstError: true,
         });
 
