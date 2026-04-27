@@ -20,6 +20,9 @@ Your task is to build a fully functional user authentication service using the p
 Once the server is running, you can access the interactive API documentation (Swagger UI) at:
 `http://localhost:9000/docs`
 
+The raw OpenAPI JSON is available at:
+`http://localhost:9000/openapi.json`
+
 ---
 
 ## 🎯 Requirements
@@ -268,7 +271,11 @@ These are optional but will be considered favorably:
 - [x] Implement password reset flow (minimally functional with delivery abstraction)
 - [x] Add request validation using class-validator
 - [x] Docker Compose setup for local development
-- [ ] API documentation with Swagger/OpenAPI
+- [x] API documentation with Swagger/OpenAPI
+
+### API Documentation
+
+Interactive Swagger UI is available at `/docs` and the raw OpenAPI JSON specification is available at `/openapi.json`. These are automatically generated based on the implementation.
 
 ### Password Reset Delivery
 
