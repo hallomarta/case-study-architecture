@@ -3,12 +3,15 @@
     "testEnvironment": "node",
     "testMatch": ["**/*.test.ts"],
     "moduleDirectories": ["node_modules", "src"],
-    "globals": {
-        "ts-jest": {
-            "tsconfig": {
-                "experimentalDecorators": true,
-                "emitDecoratorMetadata": true
+    "transform": {
+        "^.+\\.tsx?$": [
+            "ts-jest",
+            {
+                "tsconfig": {
+                    "experimentalDecorators": true,
+                    "emitDecoratorMetadata": true
+                }
             }
-        }
+        ]
     }
 }

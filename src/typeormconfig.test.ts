@@ -1,5 +1,5 @@
 import { getDataSource } from './typeormconfig';
-import { SSMClient, GetParametersCommand } from '@aws-sdk/client-ssm';
+import { SSMClient } from '@aws-sdk/client-ssm';
 
 jest.mock('@aws-sdk/client-ssm');
 

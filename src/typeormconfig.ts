@@ -46,8 +46,8 @@ const getParametersFromSSM = async (): Promise<SsmParams> => {
         }
 
         return ssmParams as SsmParams;
-    } catch (error: any) {
-        throw new Error(`Failed to read parameters from SSM: ${error.message}`);
+    } catch (error: unknown) {
+        throw new Error(`Failed to read parameters from SSM: ${error instanceof Error ? error.message : String(error)}`);
     }
 };
 
