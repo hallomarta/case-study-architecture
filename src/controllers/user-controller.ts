@@ -4,6 +4,7 @@ import { UserService } from '../services/user-service';
 import { AppError } from '../lib/errors';
 import { authMiddleware } from '../middleware/auth-middleware';
 import { JwtPayload } from '../middleware/auth-middleware';
+import { loginRateLimiter } from '../middleware/rate-limit-middleware';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ export class UserController {
     private registerRoutes(): void {
         // Public routes
         this.router.post('/register', this.register.bind(this));
-        this.router.post('/login', this.login.bind(this));
+        this.router.post('/login', loginRateLimiter, this.login.bind(this));
         this.router.post('/refresh-token', this.refresh.bind(this));
         this.router.post('/logout', this.logout.bind(this));
 
