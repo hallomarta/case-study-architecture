@@ -4,20 +4,45 @@ import { DataSource } from 'typeorm';
 import { Express } from 'express';
 import jwt from 'jsonwebtoken';
 
+import { Container } from 'inversify';
+
 import { createApp } from './app';
 import { User } from './entities/user';
-import { UserRepositoryImpl } from './repositories/user-repository';
-import { UserServiceImpl } from './services/user-service';
-import { PasswordManagerServiceImpl } from './services/password-manager-service';
+import { UserRepository, UserRepositoryImpl } from './repositories/user-repository';
+import { UserServiceImpl, UserService } from './services/user-service';
+import { PasswordManagerServiceImpl, PasswordManagerService } from './services/password-manager-service';
 import { UserController } from './controllers/user-controller';
+import { TYPES } from './lib';
+
+/**
+ * Reusable test helper for building the app with a test DI container.
+ */
+function createTestApp(dataSource: DataSource): {
+    app: Express;
+    container: Container;
+    userService: UserService;
+    userController: UserController;
+} {
+    const container = new Container();
+
+    // Bind dependencies in singleton scope so we can resolve the same instances for spying in tests
+    container.bind<DataSource>(TYPES.DB).toConstantValue(dataSource);
+    container.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl).inSingletonScope();
+    container.bind<PasswordManagerService>(TYPES.PasswordManagerService).to(PasswordManagerServiceImpl).inSingletonScope();
+    container.bind<UserService>(TYPES.UserService).to(UserServiceImpl).inSingletonScope();
+
+    // Resolve dependencies
+    const userService = container.get<UserService>(TYPES.UserService);
+    const userController = new UserController(userService);
+    const app = createApp(userController);
+
+    return { app, container, userService, userController };
+}
 
 describe('Integration Tests (README endpoints)', () => {
     let dataSource: DataSource;
     let app: Express;
     let userRepository: UserRepositoryImpl;
-    let userService: UserServiceImpl;
-    let passwordManager: PasswordManagerServiceImpl;
-    let userController: UserController;
 
     const JWT_SECRET = 'integration-test-secret';
 
@@ -33,11 +58,11 @@ describe('Integration Tests (README endpoints)', () => {
         });
         await dataSource.initialize();
 
-        passwordManager = new PasswordManagerServiceImpl();
-        userRepository = new UserRepositoryImpl(dataSource);
-        userService = new UserServiceImpl(userRepository, passwordManager);
-        userController = new UserController(userService);
-        app = createApp(userController);
+        const testApp = createTestApp(dataSource);
+        app = testApp.app;
+
+        // Also need the repository for some low-level checks or spying in tests
+        userRepository = testApp.container.get<UserRepository>(TYPES.UserRepository) as UserRepositoryImpl;
     });
 
     afterAll(async () => {
@@ -361,6 +386,24 @@ describe('Integration Tests (README endpoints)', () => {
                     .expect(400);
                 expect(response.body.error).toBe(error);
             }
+        });
+    });
+
+    describe('DI Regression Tests', () => {
+        it('should fail to resolve UserService if UserRepository is not bound', () => {
+            const incompleteContainer = new Container();
+            // We only bind DB and UserService implementation, but UserService depends on UserRepository
+            incompleteContainer.bind<DataSource>(TYPES.DB).toConstantValue(dataSource);
+            incompleteContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
+            
+            expect(() => incompleteContainer.get(TYPES.UserService)).toThrow();
+        });
+
+        it('should fail to resolve UserRepository if DB is not bound', () => {
+            const incompleteContainer = new Container();
+            incompleteContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
+            
+            expect(() => incompleteContainer.get(TYPES.UserRepository)).toThrow();
         });
     });
 });
