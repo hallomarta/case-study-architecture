@@ -231,10 +231,14 @@ These are optional but will be considered favorably:
 
 - [x] Implement refresh token mechanism
 - [x] Add rate limiting for login attempts
-- [x] Implement password reset flow (endpoint structure only)
+- [x] Implement password reset flow (minimally functional with delivery abstraction)
 - [x] Add request validation using class-validator
 - [x] Docker Compose setup for local development
 - [ ] API documentation with Swagger/OpenAPI
+
+### Password Reset Delivery
+
+The password reset flow is minimally functional. When a reset is requested, a plaintext token is generated and passed to a `PasswordResetTokenDelivery` abstraction. For demonstration purposes, the `LogPasswordResetTokenDelivery` implementation logs the token to the console. In a production environment, this would be replaced with an email service.
 
 ### Request Validation
 

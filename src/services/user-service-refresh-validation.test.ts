@@ -5,6 +5,7 @@ import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import { PasswordManagerService } from './password-manager-service';
+import { LogPasswordResetTokenDelivery } from './password-reset-token-delivery';
 import { User } from '../entities/user';
 import { UnauthorizedError } from '../lib/errors';
 
@@ -78,7 +79,14 @@ describe('UserService - Refresh Token Validation', () => {
         refreshTokenRepo = makeMockRefreshTokenRepository();
         passwordResetTokenRepo = makeMockPasswordResetTokenRepository();
         passwordManager = makeMockPasswordManager();
-        service = new UserServiceImpl(repo, refreshTokenRepo, passwordResetTokenRepo, passwordManager);
+        const delivery = new LogPasswordResetTokenDelivery();
+        service = new UserServiceImpl(
+            repo,
+            refreshTokenRepo,
+            passwordResetTokenRepo,
+            delivery,
+            passwordManager,
+        );
 
         originalEnv = { ...process.env };
         process.env.JWT_SECRET = 'test-secret';

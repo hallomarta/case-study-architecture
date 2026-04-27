@@ -5,6 +5,8 @@ import {
     UserServiceImpl,
     PasswordManagerService,
     PasswordManagerServiceImpl,
+    PasswordResetTokenDelivery,
+    LogPasswordResetTokenDelivery,
 } from './src/services';
 import {
     UserRepository,
@@ -24,6 +26,9 @@ diContainer.bind<UserService>(TYPES.UserService).to(UserServiceImpl);
 diContainer
     .bind<PasswordManagerService>(TYPES.PasswordManagerService)
     .to(PasswordManagerServiceImpl);
+diContainer
+    .bind<PasswordResetTokenDelivery>(TYPES.PasswordResetTokenDelivery)
+    .to(LogPasswordResetTokenDelivery);
 
 // bind repositories
 diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);

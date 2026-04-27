@@ -6,6 +6,7 @@ import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import { PasswordManagerService } from './password-manager-service';
+import { PasswordResetTokenDelivery } from './password-reset-token-delivery';
 import { User } from '../entities/user';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
 import { JwtPayload } from '../middleware/auth-middleware';
@@ -80,12 +81,22 @@ function makeMockPasswordResetTokenRepository(
     } as jest.Mocked<PasswordResetTokenRepository>;
 }
 
+function makeMockPasswordResetTokenDelivery(
+    overrides: Partial<PasswordResetTokenDelivery> = {},
+): jest.Mocked<PasswordResetTokenDelivery> {
+    return {
+        sendResetToken: jest.fn().mockResolvedValue(undefined),
+        ...overrides,
+    } as jest.Mocked<PasswordResetTokenDelivery>;
+}
+
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('UserService', () => {
     let repo: jest.Mocked<UserRepository>;
     let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
     let passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>;
+    let passwordResetTokenDelivery: jest.Mocked<PasswordResetTokenDelivery>;
     let passwordManager: jest.Mocked<PasswordManagerService>;
     let service: UserServiceImpl;
     let originalEnv: NodeJS.ProcessEnv;
@@ -94,8 +105,15 @@ describe('UserService', () => {
         repo = makeMockRepository();
         refreshTokenRepo = makeMockRefreshTokenRepository();
         passwordResetTokenRepo = makeMockPasswordResetTokenRepository();
+        passwordResetTokenDelivery = makeMockPasswordResetTokenDelivery();
         passwordManager = makeMockPasswordManager();
-        service = new UserServiceImpl(repo, refreshTokenRepo, passwordResetTokenRepo, passwordManager);
+        service = new UserServiceImpl(
+            repo,
+            refreshTokenRepo,
+            passwordResetTokenRepo,
+            passwordResetTokenDelivery,
+            passwordManager,
+        );
 
         // Provide JWT env vars for tests that call authenticate
         originalEnv = { ...process.env };
@@ -540,6 +558,10 @@ describe('UserService', () => {
                     expiresAt: expect.any(Date),
                 }),
             );
+            expect(passwordResetTokenDelivery.sendResetToken).toHaveBeenCalledWith(
+                user.email,
+                expect.any(String),
+            );
         });
 
         it('does not create a reset token if the email does not exist, but does not throw', async () => {
@@ -549,6 +571,7 @@ describe('UserService', () => {
 
             expect(repo.findByEmail).toHaveBeenCalledWith('unknown@example.com');
             expect(passwordResetTokenRepo.create).not.toHaveBeenCalled();
+            expect(passwordResetTokenDelivery.sendResetToken).not.toHaveBeenCalled();
         });
 
         it('throws BadRequestError for invalid email', async () => {

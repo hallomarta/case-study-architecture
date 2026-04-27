@@ -15,6 +15,7 @@ import {
 import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
+import { PasswordResetTokenDelivery } from './password-reset-token-delivery';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
 
@@ -95,6 +96,8 @@ export class UserServiceImpl implements UserService {
         private readonly refreshTokenRepository: RefreshTokenRepository,
         @inject(TYPES.PasswordResetTokenRepository)
         private readonly passwordResetTokenRepository: PasswordResetTokenRepository,
+        @inject(TYPES.PasswordResetTokenDelivery)
+        private readonly passwordResetTokenDelivery: PasswordResetTokenDelivery,
         @inject(TYPES.PasswordManagerService)
         private readonly passwordManager: PasswordManagerService,
     ) {}
@@ -352,8 +355,7 @@ export class UserServiceImpl implements UserService {
             expiresAt,
         });
 
-        // In a real app, we would send an email here.
-        // For this task, email delivery is out of scope.
+        await this.passwordResetTokenDelivery.sendResetToken(user.email, token);
     }
 
     async confirmPasswordReset(token: string, newPassword: string): Promise<void> {

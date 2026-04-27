@@ -18,6 +18,7 @@ import jwt from 'jsonwebtoken';
 import { UserController } from './user-controller';
 import { UserServiceImpl } from '../services/user-service';
 import { PasswordManagerServiceImpl } from '../services/password-manager-service';
+import { LogPasswordResetTokenDelivery } from '../services/password-reset-token-delivery';
 import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
 import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
@@ -90,7 +91,14 @@ function buildApp(
     passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>,
 ) {
     const passwordManager = new PasswordManagerServiceImpl();
-    const userService = new UserServiceImpl(repo, refreshTokenRepo, passwordResetTokenRepo, passwordManager);
+    const delivery = new LogPasswordResetTokenDelivery();
+    const userService = new UserServiceImpl(
+        repo,
+        refreshTokenRepo,
+        passwordResetTokenRepo,
+        delivery,
+        passwordManager,
+    );
     const controller = new UserController(userService);
 
     return createApp(controller);

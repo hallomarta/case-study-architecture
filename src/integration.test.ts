@@ -16,6 +16,7 @@ import { RefreshTokenRepository, RefreshTokenRepositoryImpl } from './repositori
 import { PasswordResetTokenRepository, PasswordResetTokenRepositoryImpl } from './repositories/password-reset-token-repository';
 import { UserServiceImpl, UserService } from './services/user-service';
 import { PasswordManagerServiceImpl, PasswordManagerService } from './services/password-manager-service';
+import { PasswordResetTokenDelivery, LogPasswordResetTokenDelivery } from './services/password-reset-token-delivery';
 import { UserController } from './controllers/user-controller';
 import { JwtPayload } from './middleware/auth-middleware';
 import { TYPES } from './lib';
@@ -37,6 +38,7 @@ function createTestApp(dataSource: DataSource): {
     container.bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository).to(RefreshTokenRepositoryImpl).inSingletonScope();
     container.bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository).to(PasswordResetTokenRepositoryImpl).inSingletonScope();
     container.bind<PasswordManagerService>(TYPES.PasswordManagerService).to(PasswordManagerServiceImpl).inSingletonScope();
+    container.bind<PasswordResetTokenDelivery>(TYPES.PasswordResetTokenDelivery).to(LogPasswordResetTokenDelivery).inSingletonScope();
     container.bind<UserService>(TYPES.UserService).to(UserServiceImpl).inSingletonScope();
 
     // Resolve dependencies

@@ -5,4 +5,5 @@ export const TYPES = {
     UserRepository: Symbol.for('UserRepository'),
     RefreshTokenRepository: Symbol.for('RefreshTokenRepository'),
     PasswordResetTokenRepository: Symbol.for('PasswordResetTokenRepository'),
+    PasswordResetTokenDelivery: Symbol.for('PasswordResetTokenDelivery'),
 };

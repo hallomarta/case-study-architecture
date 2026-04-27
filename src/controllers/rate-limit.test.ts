@@ -3,6 +3,7 @@ import request from 'supertest';
 import { UserController } from './user-controller';
 import { UserServiceImpl } from '../services/user-service';
 import { PasswordManagerServiceImpl } from '../services/password-manager-service';
+import { LogPasswordResetTokenDelivery } from '../services/password-reset-token-delivery';
 import { createApp } from '../app';
 import { PasswordManagerService } from '../services/password-manager-service';
 
@@ -35,10 +36,12 @@ describe('Login Rate Limiting', () => {
             markAsUsed: jest.fn(),
         };
         passwordManager = new PasswordManagerServiceImpl();
+        const delivery = new LogPasswordResetTokenDelivery();
         const userService = new UserServiceImpl(
             repo as any,
             refreshTokenRepo as any,
             passwordResetTokenRepo as any,
+            delivery,
             passwordManager,
         );
         const controller = new UserController(userService);
