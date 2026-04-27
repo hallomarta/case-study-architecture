@@ -12,14 +12,14 @@
   - [x] 2.4 Ensure importing `src/app.ts` does not initialise the database or open a network listener
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-- [ ] 3. Replace custom JWT helpers with `jsonwebtoken`
-  - [ ] 3.1 Add `jsonwebtoken` and `@types/jsonwebtoken` if missing
-  - [ ] 3.2 Update `UserServiceImpl.authenticate` to sign JWTs with `jsonwebtoken`
-  - [ ] 3.3 Include `userId` and `email` claims in the signed token
-  - [ ] 3.4 Use `JWT_SECRET` and `JWT_EXPIRES_IN`, with a documented fallback expiry
-  - [ ] 3.5 Update `authMiddleware` to verify JWTs with `jsonwebtoken`
-  - [ ] 3.6 Preserve `401 Unauthorized` for malformed, invalid, or wrong-secret tokens
-  - [ ] 3.7 Preserve `401 Token expired` for expired tokens
+- [x] 3. Replace custom JWT helpers with `jsonwebtoken`
+  - [x] 3.1 Add `jsonwebtoken` and `@types/jsonwebtoken` if missing
+  - [x] 3.2 Update `UserServiceImpl.authenticate` to sign JWTs with `jsonwebtoken`
+  - [x] 3.3 Include `userId` and `email` claims in the signed token
+  - [x] 3.4 Use `JWT_SECRET` and `JWT_EXPIRES_IN`, with a documented fallback expiry
+  - [x] 3.5 Update `authMiddleware` to verify JWTs with `jsonwebtoken`
+  - [x] 3.6 Preserve `401 Unauthorized` for malformed, invalid, or wrong-secret tokens
+  - [x] 3.7 Preserve `401 Token expired` for expired tokens
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
 
 - [ ] 4. Tighten profile update validation

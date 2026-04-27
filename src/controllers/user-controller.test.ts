@@ -11,7 +11,7 @@
 import 'reflect-metadata';
 import express, { json } from 'express';
 import request from 'supertest';
-import { createHmac } from 'crypto';
+import jwt from 'jsonwebtoken';
 
 import { UserController } from './user-controller';
 import { UserServiceImpl } from '../services/user-service';
@@ -50,27 +50,8 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
 }
 
 /** Build a signed JWT the same way the service does. */
-function base64UrlEncode(input: string): string {
-    return Buffer.from(input)
-        .toString('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-}
-
 function buildToken(userId: string, email: string, secret: string = TEST_SECRET): string {
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    const payload = { userId, email, iat: nowSeconds, exp: nowSeconds + 3600 };
-    const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const body = base64UrlEncode(JSON.stringify(payload));
-    const signingInput = `${header}.${body}`;
-    const signature = createHmac('sha256', secret)
-        .update(signingInput)
-        .digest('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-    return `${signingInput}.${signature}`;
+    return jwt.sign({ userId, email }, secret, { expiresIn: '1h' });
 }
 
 /** Create a minimal Express app with the UserController mounted. */
@@ -329,23 +310,11 @@ describe('UserController integration', () => {
 
         // Requirement 5.3 — expired JWT
         it('returns 401 with "Token expired" for an expired JWT', async () => {
-            const past = Math.floor(Date.now() / 1000) - 3600;
-            const payload = {
-                userId: 'user-uuid-1',
-                email: 'alice@example.com',
-                iat: past - 3600,
-                exp: past,
-            };
-            const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-            const body = base64UrlEncode(JSON.stringify(payload));
-            const signingInput = `${header}.${body}`;
-            const signature = createHmac('sha256', TEST_SECRET)
-                .update(signingInput)
-                .digest('base64')
-                .replace(/\+/g, '-')
-                .replace(/\//g, '_')
-                .replace(/=+$/, '');
-            const expiredToken = `${signingInput}.${signature}`;
+            const expiredToken = jwt.sign(
+                { userId: 'user-uuid-1', email: 'alice@example.com' },
+                TEST_SECRET,
+                { expiresIn: '-1h' },
+            );
 
             const res = await request(app)
                 .get('/users/profile')

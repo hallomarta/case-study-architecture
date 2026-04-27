@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { injectable, inject } from 'inversify';
-import { createHmac } from 'crypto';
+import jwt from 'jsonwebtoken';
 
 import { TYPES } from '../lib/types';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
@@ -80,65 +80,6 @@ function validatePassword(password: string): string | null {
     return null;
 }
 
-// ─── JWT helpers ──────────────────────────────────────────────────────────────
-
-interface JwtPayload {
-    userId: string;
-    email: string;
-    exp?: number;
-    iat?: number;
-}
-
-function base64UrlEncode(input: string): string {
-    return Buffer.from(input)
-        .toString('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-}
-
-function signJwt(payload: JwtPayload): string {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-        throw new Error('JWT_SECRET environment variable is not set');
-    }
-
-    const expiresIn = process.env.JWT_EXPIRES_IN ?? '1h';
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    const expSeconds = parseExpiry(expiresIn, nowSeconds);
-
-    const fullPayload: JwtPayload = { ...payload, iat: nowSeconds, exp: expSeconds };
-
-    const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const body = base64UrlEncode(JSON.stringify(fullPayload));
-    const signingInput = `${header}.${body}`;
-
-    const signature = createHmac('sha256', secret)
-        .update(signingInput)
-        .digest('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-
-    return `${signingInput}.${signature}`;
-}
-
-/**
- * Parses a JWT expiry string (e.g. "1h", "7d", "3600") into an absolute
- * Unix timestamp in seconds.
- */
-function parseExpiry(expiresIn: string, nowSeconds: number): number {
-    const match = expiresIn.match(/^(\d+)([smhd]?)$/);
-    if (!match) {
-        // Default to 1 hour if format is unrecognised
-        return nowSeconds + 3600;
-    }
-    const value = parseInt(match[1], 10);
-    const unit = match[2] || 's';
-    const multipliers: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
-    return nowSeconds + value * (multipliers[unit] ?? 1);
-}
-
 // ─── Mapper ───────────────────────────────────────────────────────────────────
 
 function toProfileDto(user: User): UserProfileDto {
@@ -213,7 +154,17 @@ export class UserServiceImpl implements UserService {
             throw new UnauthorizedError('Invalid credentials');
         }
 
-        const token = signJwt({ userId: user.id, email: user.email });
+        const secret = process.env.JWT_SECRET;
+        if (!secret) {
+            throw new Error('JWT_SECRET environment variable is not set');
+        }
+
+        // Use JWT_EXPIRES_IN from env, falling back to '1h' if not provided
+        const expiresIn = (process.env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn']) ?? '1h';
+
+        const token = jwt.sign({ userId: user.id, email: user.email }, secret, {
+            expiresIn,
+        });
         return { token };
     }
 

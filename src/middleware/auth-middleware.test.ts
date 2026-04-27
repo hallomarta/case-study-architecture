@@ -1,33 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
-import { createHmac } from 'crypto';
+import jwt from 'jsonwebtoken';
 import { authMiddleware } from './auth-middleware';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const TEST_SECRET = 'test-secret-key';
 
-function base64UrlEncode(input: string): string {
-    return Buffer.from(input)
-        .toString('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-}
-
-function buildToken(
-    payload: Record<string, unknown>,
-    secret: string = TEST_SECRET,
-): string {
-    const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const body = base64UrlEncode(JSON.stringify(payload));
-    const signingInput = `${header}.${body}`;
-    const signature = createHmac('sha256', secret)
-        .update(signingInput)
-        .digest('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, '');
-    return `${signingInput}.${signature}`;
+function buildToken(payload: Record<string, unknown>, secret: string = TEST_SECRET): string {
+    return jwt.sign(payload, secret);
 }
 
 function makeValidToken(overrides: Record<string, unknown> = {}): string {
@@ -128,7 +108,7 @@ describe('authMiddleware', () => {
     describe('missing Authorization header', () => {
         it('returns 401 with { error: "Unauthorized" } when no header is present', () => {
             const req = makeMockReq();
-            const { res, statusCode, body } = makeMockRes();
+            const { res } = makeMockRes();
 
             authMiddleware(req as Request, res as Response, next);
 
