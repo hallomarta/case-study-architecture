@@ -48,5 +48,27 @@ export function createApp(userController: UserController): Express {
     // Mount user router
     app.use('/users', userController.router);
 
+    // Global error handler
+    app.use(
+        (
+            err: any,
+            req: express.Request,
+            res: express.Response,
+            next: express.NextFunction
+        ) => {
+            if (err.status === 413) {
+                res.status(413).json({
+                    error: 'Payload Too Large',
+                    message: 'The request body is too large',
+                });
+                return;
+            }
+            res.status(err.status || 500).json({
+                error: err.name || 'Internal Server Error',
+                message: err.message || 'An unexpected error occurred',
+            });
+        }
+    );
+
     return app;
 }
