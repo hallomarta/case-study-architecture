@@ -208,6 +208,14 @@ JWT_SECRET=your_super_secret_jwt_key_change_in_production
 JWT_EXPIRES_IN=24h
 JWT_REFRESH_SECRET=your_refresh_token_secret
 JWT_REFRESH_EXPIRES_IN=7d
+
+# Rate Limiting
+LOGIN_RATE_LIMIT_WINDOW_MS=900000
+LOGIN_RATE_LIMIT_MAX_ATTEMPTS=10
+
+# Proxy Configuration
+# Set to 'true', 'false', or a specific proxy IP/subnet if behind a load balancer
+TRUST_PROXY=false
 ```
 
 ### Database Synchronization
