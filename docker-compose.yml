@@ -1,0 +1,47 @@
+services:
+    postgres:
+        image: postgres:16-alpine
+        container_name: case-study-postgres
+        environment:
+            POSTGRES_DB: ${POSTGRES_DB:-case_study_db}
+            POSTGRES_USER: ${POSTGRES_USER:-postgres}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-your_password}
+        ports:
+            - '5432:5432'
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        healthcheck:
+            test:
+                ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        container_name: case-study-app
+        depends_on:
+            postgres:
+                condition: service_healthy
+        ports:
+            - '9000:9000'
+        environment:
+            - PORT=9000
+            - DATABASE_TYPE=postgres
+            - DATABASE_HOST=postgres
+            - DATABASE_PORT=5432
+            - DATABASE_NAME=${POSTGRES_DB:-case_study_db}
+            - DATABASE_USER=${POSTGRES_USER:-postgres}
+            - DATABASE_PASSWORD=${POSTGRES_PASSWORD:-your_password}
+            - DATABASE_SYNCHRONIZE=${DATABASE_SYNCHRONIZE:-false}
+            - JWT_SECRET=${JWT_SECRET:-your_super_secret_jwt_key_change_in_production}
+            - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-24h}
+            - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-your_refresh_token_secret}
+            - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
+            - LOGIN_RATE_LIMIT_WINDOW_MS=${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
+            - LOGIN_RATE_LIMIT_MAX_ATTEMPTS=${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:-5}
+
+volumes:
+    postgres_data:

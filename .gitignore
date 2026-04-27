@@ -14,3 +14,11 @@ yarn-error.log*
 .vscode
 
 kubeconfig-k8s-cluster
+/coverage
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.sqlite-journal

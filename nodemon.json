@@ -1,0 +1,6 @@
+{
+    "watch": ["dist"],
+    "ext": "js,mjs,json",
+    "ignore": ["src", "node_modules", "coverage"],
+    "delay": "1"
+}
