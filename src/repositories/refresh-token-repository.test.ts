@@ -136,4 +136,24 @@ describe('RefreshTokenRepository', () => {
         expect(expired).toBeNull();
         expect(active).not.toBeNull();
     });
+
+    it('should throw an error if tokenHash is not unique', async () => {
+        const tokenHash = 'duplicate-hash';
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 1);
+
+        await repository.create({
+            userId: testUser.id,
+            tokenHash,
+            expiresAt,
+        });
+
+        await expect(
+            repository.create({
+                userId: testUser.id,
+                tokenHash,
+                expiresAt,
+            })
+        ).rejects.toThrow();
+    });
 });

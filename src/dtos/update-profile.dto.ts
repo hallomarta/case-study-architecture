@@ -15,18 +15,18 @@ import { Transform } from 'class-transformer';
  */
 export class UpdateProfileRequest {
     @IsOptional()
+    @MaxLength(100, { message: 'First name must not exceed 100 characters' })
     @IsString({ message: 'firstName must be a non-empty string' })
     @IsNotEmpty({ message: 'firstName must be a non-empty string' })
-    @MaxLength(100, { message: 'First name must not exceed 100 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim() : value
     )
     firstName?: string;
 
     @IsOptional()
+    @MaxLength(100, { message: 'Last name must not exceed 100 characters' })
     @IsString({ message: 'lastName must be a non-empty string' })
     @IsNotEmpty({ message: 'lastName must be a non-empty string' })
-    @MaxLength(100, { message: 'Last name must not exceed 100 characters' })
     @Transform(({ value }) =>
         typeof value === 'string' ? value.trim() : value
     )

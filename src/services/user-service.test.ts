@@ -432,6 +432,21 @@ describe('UserService', () => {
             ).rejects.toThrow(UnauthorizedError);
         });
 
+        it('throws UnauthorizedError when the stored password hash is malformed', async () => {
+            repo.findByEmail.mockResolvedValue(
+                makeUser({ password: 'malformed-hash' })
+            );
+            // The real PasswordManagerService would return false for this, 
+            // but we are using a mock here.
+            passwordManager.compare.mockResolvedValue(false);
+
+            await expect(
+                service.authenticate('alice@example.com', 'Password1')
+            ).rejects.toThrow(UnauthorizedError);
+            
+            expect(passwordManager.compare).toHaveBeenCalledWith('malformed-hash', 'Password1');
+        });
+
         it('uses a generic error message that does not reveal which field failed', async () => {
             repo.findByEmail.mockResolvedValue(null);
 
@@ -441,6 +456,51 @@ describe('UserService', () => {
 
             expect(error).toBeInstanceOf(UnauthorizedError);
             expect(error.message).toBe('Invalid credentials');
+        });
+
+        it('retries token generation once if a unique constraint violation occurs', async () => {
+            const secret = 'test-secret';
+            const refreshSecret = 'test-refresh-secret';
+            process.env.JWT_SECRET = secret;
+            process.env.JWT_REFRESH_SECRET = refreshSecret;
+            const mockUser = makeUser();
+            repo.findByEmail.mockResolvedValue(mockUser);
+            passwordManager.compare.mockResolvedValue(true);
+
+            // First call fails with unique constraint violation
+            refreshTokenRepo.create
+                .mockRejectedValueOnce({ code: 'SQLITE_CONSTRAINT' })
+                .mockResolvedValueOnce({ id: 'rt-id-2' } as any);
+
+            const result = await service.authenticate(
+                'alice@example.com',
+                'Password1'
+            );
+
+            expect(result).toBeDefined();
+            expect(refreshTokenRepo.create).toHaveBeenCalledTimes(2);
+        });
+
+        it('throws after max retries if unique constraint violations persist', async () => {
+            const secret = 'test-secret';
+            const refreshSecret = 'test-refresh-secret';
+            process.env.JWT_SECRET = secret;
+            process.env.JWT_REFRESH_SECRET = refreshSecret;
+            const mockUser = makeUser();
+            repo.findByEmail.mockResolvedValue(mockUser);
+            passwordManager.compare.mockResolvedValue(true);
+
+            refreshTokenRepo.create.mockImplementation(() => {
+                const err = new Error('Unique constraint failed') as any;
+                err.code = 'SQLITE_CONSTRAINT';
+                return Promise.reject(err);
+            });
+
+            await expect(
+                service.authenticate('alice@example.com', 'Password1')
+            ).rejects.toThrow('Unique constraint failed');
+            
+            expect(refreshTokenRepo.create).toHaveBeenCalledTimes(2);
         });
 
         it('normalizes email before authentication', async () => {

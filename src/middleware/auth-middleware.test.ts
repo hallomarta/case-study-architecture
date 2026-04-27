@@ -313,4 +313,21 @@ describe('authMiddleware', () => {
             expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
         });
     });
+
+    // ── Missing JWT Secret ───────────────────────────────────────────────────
+
+    describe('missing JWT_SECRET', () => {
+        it('returns 401 when JWT_SECRET is missing from environment', () => {
+            delete process.env.JWT_SECRET;
+            const token = makeValidToken();
+            const req = makeMockReq(`Bearer ${token}`);
+            const { res } = makeMockRes();
+
+            authMiddleware(req as Request, res as Response, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
+        });
+    });
 });

@@ -174,6 +174,64 @@ describe('UserController integration', () => {
         });
 
         // Requirement 3.4 — duplicate email
+        it('returns 400 when email is not a string', async () => {
+            const res = await request(app).post('/users/register').send({
+                email: 123,
+                password: 'Password1',
+                firstName: 'Alice',
+                lastName: 'Smith',
+            });
+
+            expect(res.status).toBe(400);
+            expect(res.body).toHaveProperty('details');
+        });
+
+        it('returns 400 when password is not a string', async () => {
+            const res = await request(app).post('/users/register').send({
+                email: 'alice@example.com',
+                password: { pass: '123' },
+                firstName: 'Alice',
+                lastName: 'Smith',
+            });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when firstName is not a string', async () => {
+            const res = await request(app).post('/users/register').send({
+                email: 'alice@example.com',
+                password: 'Password1',
+                firstName: ['Alice'],
+                lastName: 'Smith',
+            });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when lastName is not a string', async () => {
+            const res = await request(app).post('/users/register').send({
+                email: 'alice@example.com',
+                password: 'Password1',
+                firstName: 'Alice',
+                lastName: true,
+            });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when extra fields are provided (forbidNonWhitelisted)', async () => {
+            const res = await request(app).post('/users/register').send({
+                email: 'alice@example.com',
+                password: 'Password1',
+                firstName: 'Alice',
+                lastName: 'Smith',
+                unknownField: 'value',
+            });
+
+            expect(res.status).toBe(400);
+            expect(res.body.error).toContain('property unknownField should not exist');
+        });
+
         it('returns 409 when the email is already registered', async () => {
             repo.findByEmail.mockResolvedValue(makeUser());
 
@@ -314,6 +372,49 @@ describe('UserController integration', () => {
 
             expect(res.status).toBe(401);
             expect(res.body).toHaveProperty('error');
+        });
+
+        // Edge case — malformed password hash in database
+        it('returns 401 when the stored password hash is malformed', async () => {
+            repo.findByEmail.mockResolvedValue(
+                makeUser({ password: 'malformed.hash.with.too.many.dots' })
+            );
+
+            const res = await request(app).post('/users/login').send({
+                email: 'alice@example.com',
+                password: 'Password1',
+            });
+
+            expect(res.status).toBe(401);
+            expect(res.body).toHaveProperty('error', 'Invalid credentials');
+        });
+
+        it('returns 400 when email is not a string', async () => {
+            const res = await request(app).post('/users/login').send({
+                email: 123,
+                password: 'Password1',
+            });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when password is not a string', async () => {
+            const res = await request(app).post('/users/login').send({
+                email: 'alice@example.com',
+                password: null,
+            });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when extra fields are provided', async () => {
+            const res = await request(app).post('/users/login').send({
+                email: 'alice@example.com',
+                password: 'Password1',
+                extra: 'field',
+            });
+
+            expect(res.status).toBe(400);
         });
 
         // Requirement 4.4 — missing fields
@@ -499,6 +600,40 @@ describe('UserController integration', () => {
         });
 
         // Requirement 7.2 — missing update fields
+        it('returns 400 when firstName is not a string', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ firstName: 123 });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when lastName is not a string', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ lastName: true });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 when unknown fields are provided', async () => {
+            const token = buildToken('user-uuid-1', 'alice@example.com');
+
+            const res = await request(app)
+                .put('/users/profile')
+                .set('Authorization', `Bearer ${token}`)
+                .send({ firstName: 'Alicia', admin: true });
+
+            expect(res.status).toBe(400);
+            expect(res.body.error).toContain('property admin should not exist');
+        });
+
         it('returns 400 when neither firstName nor lastName is provided', async () => {
             const token = buildToken('user-uuid-1', 'alice@example.com');
 
