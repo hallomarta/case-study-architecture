@@ -51,10 +51,10 @@ export function createApp(userController: UserController): Express {
     // Global error handler
     app.use(
         (
-            err: any,
+            err: Error & { status?: number },
             req: express.Request,
             res: express.Response,
-            next: express.NextFunction
+            _next: express.NextFunction
         ) => {
             if (err.status === 413) {
                 res.status(413).json({
