@@ -204,8 +204,10 @@ DATABASE_PORT=5432
 DATABASE_NAME=case_study_db
 DATABASE_USER=postgres
 DATABASE_PASSWORD=your_password
-JWT_SECRET=your_jwt_secret_key
+JWT_SECRET=your_super_secret_jwt_key_change_in_production
 JWT_EXPIRES_IN=24h
+JWT_REFRESH_SECRET=your_refresh_token_secret
+JWT_REFRESH_EXPIRES_IN=7d
 ```
 
 ### Running Tests

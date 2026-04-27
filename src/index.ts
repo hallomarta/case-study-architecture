@@ -11,6 +11,14 @@ import { UserController } from './controllers';
 import { createApp } from './app';
 
 export async function bootstrap() {
+    // Validate environment variables
+    const requiredEnvVars = ['JWT_SECRET', 'JWT_REFRESH_SECRET'];
+    for (const envVar of requiredEnvVars) {
+        if (!process.env[envVar]) {
+            throw new Error(`Environment variable ${envVar} is missing`);
+        }
+    }
+
     // DB setup — initialise DataSource and bind to DI container
     const dataSource = await getDataSource();
     await dataSource.initialize();
