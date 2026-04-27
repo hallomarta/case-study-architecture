@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { User } from './user';
 
 @Entity({ name: 'refresh_tokens' })
@@ -13,6 +13,7 @@ export class RefreshToken {
     @JoinColumn({ name: 'userId' })
         user: User;
 
+    @Index({ unique: true })
     @Column()
         tokenHash: string;
 

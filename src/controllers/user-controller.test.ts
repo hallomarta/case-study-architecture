@@ -322,7 +322,7 @@ describe('UserController integration', () => {
     describe('POST /users/refresh-token', () => {
         it('returns 200 with new tokens for valid refresh token', async () => {
             const mockUser = makeUser();
-            const refreshToken = jwt.sign({ userId: mockUser.id }, 'refresh-secret', { expiresIn: '7d' });
+            const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'test-jti' }, 'refresh-secret', { expiresIn: '7d' });
 
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',

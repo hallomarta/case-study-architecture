@@ -294,7 +294,7 @@ describe('Integration Tests (README endpoints)', () => {
         });
 
         it('should return 401 for a validly signed refresh token that is not in persistence', async () => {
-            const notInPersistenceToken = jwt.sign({ userId: 'some-user-id' }, 'refresh-secret');
+            const notInPersistenceToken = jwt.sign({ userId: 'some-user-id', jti: 'some-jti' }, 'refresh-secret');
             await request(app)
                 .post('/users/refresh-token')
                 .send({ refreshToken: notInPersistenceToken })
@@ -319,7 +319,7 @@ describe('Integration Tests (README endpoints)', () => {
                 lastName: 'Two',
             });
 
-            const token = jwt.sign({ userId: user1.id }, 'refresh-secret');
+            const token = jwt.sign({ userId: user1.id, jti: 'some-jti' }, 'refresh-secret');
             const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
             // Store token for user1 but associate it with user2 in DB
@@ -336,6 +336,106 @@ describe('Integration Tests (README endpoints)', () => {
                 .then(response => {
                     expect(response.body.error).toBe('Invalid refresh token');
                 });
+        });
+
+        it('should create two distinct refresh token hashes for two immediate logins', async () => {
+            const registration = {
+                email: 'immediate@example.com',
+                password: 'Password1',
+                firstName: 'John',
+                lastName: 'Doe',
+            };
+            await registerUser(registration).expect(201);
+
+            const login1 = await loginUser({
+                email: 'immediate@example.com',
+                password: 'Password1',
+            }).expect(200);
+
+            const login2 = await loginUser({
+                email: 'immediate@example.com',
+                password: 'Password1',
+            }).expect(200);
+
+            expect(login1.body.refreshToken).not.toBe(login2.body.refreshToken);
+
+            const hash1 = crypto.createHash('sha256').update(login1.body.refreshToken).digest('hex');
+            const hash2 = crypto.createHash('sha256').update(login2.body.refreshToken).digest('hex');
+
+            expect(hash1).not.toBe(hash2);
+
+            const storedTokens = await dataSource.getRepository(RefreshToken).find({
+                where: { userId: login1.body.user?.id || (await dataSource.getRepository(User).findOneBy({ email: 'immediate@example.com' }))?.id }
+            });
+            
+            const hashes = storedTokens.map(t => t.tokenHash);
+            expect(hashes).toContain(hash1);
+            expect(hashes).toContain(hash2);
+        });
+
+        it('should return 401 for a refresh token signed without jti', async () => {
+            const tokenWithoutJti = jwt.sign({ userId: 'some-id' }, 'refresh-secret');
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken: tokenWithoutJti })
+                .expect(401)
+                .then(response => {
+                    expect(response.body.error).toBe('Invalid refresh token');
+                });
+        });
+
+        it('should return 401 for a refresh token signed with empty or non-string jti', async () => {
+            const tokenWithEmptyJti = jwt.sign({ userId: 'some-id', jti: '' }, 'refresh-secret');
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken: tokenWithEmptyJti })
+                .expect(401);
+
+            const tokenWithNumberJti = jwt.sign({ userId: 'some-id', jti: 123 }, 'refresh-secret');
+            await request(app)
+                .post('/users/refresh-token')
+                .send({ refreshToken: tokenWithNumberJti })
+                .expect(401);
+        });
+
+        it('should revoke exactly the supplied refresh token and not affect other tokens for the same user', async () => {
+            const registration = {
+                email: 'revoke@example.com',
+                password: 'Password1',
+                firstName: 'John',
+                lastName: 'Doe',
+            };
+            await registerUser(registration).expect(201);
+
+            const login1 = await loginUser({
+                email: 'revoke@example.com',
+                password: 'Password1',
+            }).expect(200);
+
+            const login2 = await loginUser({
+                email: 'revoke@example.com',
+                password: 'Password1',
+            }).expect(200);
+
+            const token1 = login1.body.refreshToken;
+            const token2 = login2.body.refreshToken;
+
+            const hash1 = crypto.createHash('sha256').update(token1).digest('hex');
+            const hash2 = crypto.createHash('sha256').update(token2).digest('hex');
+
+            // Logout with token1
+            await request(app)
+                .post('/users/logout')
+                .send({ refreshToken: token1 })
+                .expect(204);
+
+            // Token1 should be revoked
+            const stored1 = await dataSource.getRepository(RefreshToken).findOneBy({ tokenHash: hash1 });
+            expect(stored1?.revokedAt).not.toBeNull();
+
+            // Token2 should NOT be revoked
+            const stored2 = await dataSource.getRepository(RefreshToken).findOneBy({ tokenHash: hash2 });
+            expect(stored2?.revokedAt).toBeNull();
         });
     });
 

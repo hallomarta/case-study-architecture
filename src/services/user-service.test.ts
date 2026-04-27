@@ -311,10 +311,39 @@ describe('UserService', () => {
             expect(decoded.userId).toBe(mockUser.id);
             expect(decoded.email).toBe(mockUser.email);
 
-            const decodedRefresh = jwt.verify(result.refreshToken, refreshSecret) as { userId: string };
+            const decodedRefresh = jwt.verify(result.refreshToken, refreshSecret) as { userId: string; jti: string };
             expect(decodedRefresh.userId).toBe(mockUser.id);
+            expect(decodedRefresh.jti).toBeDefined();
 
             expect(refreshTokenRepo.create).toHaveBeenCalled();
+        });
+
+        it('generates non-deterministic refresh tokens even in the same second', async () => {
+            const secret = 'test-secret';
+            const refreshSecret = 'test-refresh-secret';
+            process.env.JWT_SECRET = secret;
+            process.env.JWT_REFRESH_SECRET = refreshSecret;
+            const mockUser = makeUser();
+            repo.findByEmail.mockResolvedValue(mockUser);
+            passwordManager.compare.mockResolvedValue(true);
+
+            // Mock Date.now() to return a fixed value
+            const now = 1714242660000;
+            const dateSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+
+            const result1 = await service.authenticate('alice@example.com', 'Password1');
+            const result2 = await service.authenticate('alice@example.com', 'Password1');
+
+            expect(result1.refreshToken).not.toBe(result2.refreshToken);
+
+            const decoded1 = jwt.verify(result1.refreshToken, refreshSecret) as any;
+            const decoded2 = jwt.verify(result2.refreshToken, refreshSecret) as any;
+
+            expect(decoded1.jti).toBeDefined();
+            expect(decoded2.jti).toBeDefined();
+            expect(decoded1.jti).not.toBe(decoded2.jti);
+
+            dateSpy.mockRestore();
         });
 
         it('throws UnauthorizedError when the email is not found', async () => {
@@ -368,7 +397,7 @@ describe('UserService', () => {
         it('returns new tokens for a valid refresh token', async () => {
             const refreshSecret = 'test-refresh-secret';
             const mockUser = makeUser();
-            const refreshToken = jwt.sign({ userId: mockUser.id }, refreshSecret, { expiresIn: '7d' });
+            const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'test-jti' }, refreshSecret, { expiresIn: '7d' });
 
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',
@@ -394,7 +423,7 @@ describe('UserService', () => {
         it('throws UnauthorizedError if the refresh token is revoked', async () => {
             const refreshSecret = 'test-refresh-secret';
             const mockUser = makeUser();
-            const refreshToken = jwt.sign({ userId: mockUser.id }, refreshSecret, { expiresIn: '7d' });
+            const refreshToken = jwt.sign({ userId: mockUser.id, jti: 'test-jti' }, refreshSecret, { expiresIn: '7d' });
 
             refreshTokenRepo.findByTokenHash.mockResolvedValue({
                 id: 'rt-id',

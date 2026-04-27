@@ -49,6 +49,7 @@ export interface AuthResponseDto {
 
 export interface RefreshTokenPayload {
     userId: string;
+    jti: string;
 }
 
 function isRefreshTokenPayload(payload: unknown): payload is RefreshTokenPayload {
@@ -57,7 +58,9 @@ function isRefreshTokenPayload(payload: unknown): payload is RefreshTokenPayload
         payload !== null &&
         typeof payload === 'object' &&
         typeof p.userId === 'string' &&
-        p.userId.trim().length > 0
+        p.userId.trim().length > 0 &&
+        typeof p.jti === 'string' &&
+        p.jti.trim().length > 0
     );
 }
 
@@ -189,7 +192,7 @@ export class UserServiceImpl implements UserService {
         return this.generateTokens(user);
     }
 
-    private async generateTokens(user: User): Promise<AuthResponseDto> {
+    private async generateTokens(user: User, replacedByTokenId?: string): Promise<AuthResponseDto> {
         const accessTokenSecret = process.env.JWT_SECRET;
         const refreshTokenSecret = process.env.JWT_REFRESH_SECRET;
         if (!accessTokenSecret || !refreshTokenSecret) {
@@ -203,20 +206,39 @@ export class UserServiceImpl implements UserService {
             expiresIn: accessTokenExpiresIn,
         });
 
-        const refreshToken = jwt.sign({ userId: user.id }, refreshTokenSecret, {
-            expiresIn: refreshTokenExpiresIn,
-        });
+        const maxRetries = 2;
+        for (let i = 0; i < maxRetries; i++) {
+            const jti = crypto.randomUUID();
+            const refreshToken = jwt.sign({ userId: user.id, jti }, refreshTokenSecret, {
+                expiresIn: refreshTokenExpiresIn,
+            });
 
-        const decoded = jwt.decode(refreshToken) as { exp: number };
-        const expiresAt = new Date(decoded.exp * 1000);
+            const decoded = jwt.decode(refreshToken) as { exp: number };
+            const expiresAt = new Date(decoded.exp * 1000);
 
-        await this.refreshTokenRepository.create({
-            userId: user.id,
-            tokenHash: this.hashToken(refreshToken),
-            expiresAt,
-        });
+            try {
+                await this.refreshTokenRepository.create({
+                    userId: user.id,
+                    tokenHash: this.hashToken(refreshToken),
+                    expiresAt,
+                    replacedByTokenId,
+                });
 
-        return { accessToken, refreshToken };
+                return { accessToken, refreshToken };
+            } catch (error: unknown) {
+                const dbError = error as { code?: string; errno?: number };
+                const isUniqueViolation =
+                    dbError.code === '23505' || dbError.code === 'SQLITE_CONSTRAINT' || dbError.errno === 19;
+
+                if (isUniqueViolation && i < maxRetries - 1) {
+                    continue;
+                }
+                throw error;
+            }
+        }
+
+        // Fallback (though loop should return or throw)
+        throw new Error('Failed to generate unique refresh token');
     }
 
     private hashToken(token: string): string {
@@ -265,13 +287,7 @@ export class UserServiceImpl implements UserService {
         await this.refreshTokenRepository.revoke(storedToken.id);
 
         // Generate new tokens (rotation)
-        const tokens = await this.generateTokens(user);
-
-        // Link the new token to the old one if we want to track it
-        // This would require getting the id of the new token, which generateTokens doesn't return yet.
-        // For now, simple rotation is enough.
-
-        return tokens;
+        return this.generateTokens(user, storedToken.id);
     }
 
     async logout(refreshToken: string): Promise<void> {
