@@ -199,12 +199,27 @@ Your submission will be evaluated based on:
 
 These are optional but will be considered favorably:
 
-- [ ] Implement refresh token mechanism
-- [ ] Add rate limiting for login attempts
-- [ ] Implement password reset flow (endpoint structure only)
-- [ ] Add request validation using class-validator
+- [x] Implement refresh token mechanism
+- [x] Add rate limiting for login attempts
+- [x] Implement password reset flow (endpoint structure only)
+- [x] Add request validation using class-validator
 - [ ] Docker Compose setup for local development
 - [ ] API documentation with Swagger/OpenAPI
+
+### Request Validation
+
+Request validation is implemented using `class-validator` and `class-transformer` via a custom middleware.
+
+**Error Response Format (HTTP 400):**
+
+```json
+{
+  "error": "Short error message",
+  "details": [
+    "List of all validation errors"
+  ]
+}
+```
 
 ---
 

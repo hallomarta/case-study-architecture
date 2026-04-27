@@ -1,0 +1,20 @@
+import { IsOptional, IsString, IsNotEmpty, ValidateIf } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+export class UpdateProfileRequest {
+    @IsOptional()
+    @IsString({ message: 'firstName must be a non-empty string' })
+    @IsNotEmpty({ message: 'firstName must be a non-empty string' })
+    @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+    firstName?: string;
+
+    @IsOptional()
+    @IsString({ message: 'lastName must be a non-empty string' })
+    @IsNotEmpty({ message: 'lastName must be a non-empty string' })
+    @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+    lastName?: string;
+
+    @ValidateIf(o => o.firstName === undefined && o.lastName === undefined)
+    @IsNotEmpty({ message: 'At least one of firstName or lastName must be provided' })
+    protected readonly _atLeastOneField?: string;
+}

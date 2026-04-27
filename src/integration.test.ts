@@ -9,8 +9,10 @@ import { Container } from 'inversify';
 import { createApp } from './app';
 import { User } from './entities/user';
 import { RefreshToken } from './entities/refresh-token';
+import { PasswordResetToken } from './entities/password-reset-token';
 import { UserRepository, UserRepositoryImpl } from './repositories/user-repository';
 import { RefreshTokenRepository, RefreshTokenRepositoryImpl } from './repositories/refresh-token-repository';
+import { PasswordResetTokenRepository, PasswordResetTokenRepositoryImpl } from './repositories/password-reset-token-repository';
 import { UserServiceImpl, UserService } from './services/user-service';
 import { PasswordManagerServiceImpl, PasswordManagerService } from './services/password-manager-service';
 import { UserController } from './controllers/user-controller';
@@ -32,6 +34,7 @@ function createTestApp(dataSource: DataSource): {
     container.bind<DataSource>(TYPES.DB).toConstantValue(dataSource);
     container.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl).inSingletonScope();
     container.bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository).to(RefreshTokenRepositoryImpl).inSingletonScope();
+    container.bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository).to(PasswordResetTokenRepositoryImpl).inSingletonScope();
     container.bind<PasswordManagerService>(TYPES.PasswordManagerService).to(PasswordManagerServiceImpl).inSingletonScope();
     container.bind<UserService>(TYPES.UserService).to(UserServiceImpl).inSingletonScope();
 
@@ -67,7 +70,7 @@ describe('Integration Tests (README endpoints)', () => {
         dataSource = new DataSource({
             type: 'sqlite',
             database: ':memory:',
-            entities: [User, RefreshToken],
+            entities: [User, RefreshToken, PasswordResetToken],
             synchronize: true,
         });
         await dataSource.initialize();
@@ -159,7 +162,7 @@ describe('Integration Tests (README endpoints)', () => {
         it('should return 400 for validation failures', async () => {
             const invalidRegistrations = [
                 { data: { ...validRegistration, email: 'not-an-email' }, error: 'A valid email address is required' },
-                { data: { ...validRegistration, password: 'short' }, error: 'Password must be at least 8 characters long' },
+                { data: { ...validRegistration, password: 'short' }, error: 'Password must contain at least one numeric digit' },
                 { data: { ...validRegistration, firstName: '' }, error: 'firstName is required' },
                 { data: { ...validRegistration, lastName: '' }, error: 'lastName is required' },
                 { data: { ...validRegistration, firstName: '   ' }, error: 'firstName is required' },

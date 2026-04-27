@@ -10,6 +10,7 @@ describe('Login Rate Limiting', () => {
     let app: any;
     let repo: any;
     let refreshTokenRepo: any;
+    let passwordResetTokenRepo: any;
     let passwordManager: PasswordManagerService;
 
     beforeEach(() => {
@@ -28,8 +29,18 @@ describe('Login Rate Limiting', () => {
             findByTokenHash: jest.fn(),
             revoke: jest.fn(),
         };
+        passwordResetTokenRepo = {
+            create: jest.fn(),
+            findByTokenHash: jest.fn(),
+            markAsUsed: jest.fn(),
+        };
         passwordManager = new PasswordManagerServiceImpl();
-        const userService = new UserServiceImpl(repo as any, refreshTokenRepo as any, passwordManager);
+        const userService = new UserServiceImpl(
+            repo as any,
+            refreshTokenRepo as any,
+            passwordResetTokenRepo as any,
+            passwordManager,
+        );
         const controller = new UserController(userService);
         
         // We use the app created with the controller which uses the loginRateLimiter middleware.

@@ -5,6 +5,13 @@ import { AppError } from '../lib/errors';
 import { authMiddleware } from '../middleware/auth-middleware';
 import { JwtPayload } from '../middleware/auth-middleware';
 import { loginRateLimiter } from '../middleware/rate-limit-middleware';
+import { validationMiddleware } from '../middleware/validation-middleware';
+import { RegisterUserRequest } from '../dtos/register-user.dto';
+import { LoginRequest } from '../dtos/login.dto';
+import { UpdateProfileRequest } from '../dtos/update-profile.dto';
+import { RefreshTokenRequest } from '../dtos/refresh-token.dto';
+import { PasswordResetRequest } from '../dtos/password-reset-request.dto';
+import { PasswordResetConfirmRequest } from '../dtos/password-reset-confirm.dto';
 
 // ─── Controller ───────────────────────────────────────────────────────────────
 
@@ -18,16 +25,46 @@ export class UserController {
 
     private registerRoutes(): void {
         // Public routes
-        this.router.post('/register', this.register.bind(this));
-        this.router.post('/login', loginRateLimiter, this.login.bind(this));
-        this.router.post('/refresh-token', this.refresh.bind(this));
-        this.router.post('/logout', this.logout.bind(this));
-        this.router.post('/password-reset/request', this.requestPasswordReset.bind(this));
-        this.router.post('/password-reset/confirm', this.confirmPasswordReset.bind(this));
+        this.router.post(
+            '/register',
+            validationMiddleware(RegisterUserRequest),
+            this.register.bind(this),
+        );
+        this.router.post(
+            '/login',
+            loginRateLimiter,
+            validationMiddleware(LoginRequest),
+            this.login.bind(this),
+        );
+        this.router.post(
+            '/refresh-token',
+            validationMiddleware(RefreshTokenRequest),
+            this.refresh.bind(this),
+        );
+        this.router.post(
+            '/logout',
+            validationMiddleware(RefreshTokenRequest),
+            this.logout.bind(this),
+        );
+        this.router.post(
+            '/password-reset/request',
+            validationMiddleware(PasswordResetRequest),
+            this.requestPasswordReset.bind(this),
+        );
+        this.router.post(
+            '/password-reset/confirm',
+            validationMiddleware(PasswordResetConfirmRequest),
+            this.confirmPasswordReset.bind(this),
+        );
 
         // Protected routes
         this.router.get('/profile', authMiddleware, this.getProfile.bind(this));
-        this.router.put('/profile', authMiddleware, this.updateProfile.bind(this));
+        this.router.put(
+            '/profile',
+            authMiddleware,
+            validationMiddleware(UpdateProfileRequest),
+            this.updateProfile.bind(this),
+        );
     }
 
     // ── POST /register ────────────────────────────────────────────────────────
