@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { UserServiceImpl, RegisterUserDto, UpdateProfileDto } from './user-service';
 import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
+import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
 import { BadRequestError, ConflictError, UnauthorizedError, NotFoundError } from '../lib/errors';
@@ -41,6 +42,7 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
         findById: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue(makeUser()),
         update: jest.fn().mockResolvedValue(makeUser()),
+        updatePassword: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<UserRepository>;
 }
@@ -67,11 +69,23 @@ function makeMockRefreshTokenRepository(
     } as jest.Mocked<RefreshTokenRepository>;
 }
 
+function makeMockPasswordResetTokenRepository(
+    overrides: Partial<PasswordResetTokenRepository> = {},
+): jest.Mocked<PasswordResetTokenRepository> {
+    return {
+        create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
+        findByTokenHash: jest.fn().mockResolvedValue(null),
+        markAsUsed: jest.fn().mockResolvedValue(undefined),
+        ...overrides,
+    } as jest.Mocked<PasswordResetTokenRepository>;
+}
+
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('UserService', () => {
     let repo: jest.Mocked<UserRepository>;
     let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
+    let passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>;
     let passwordManager: jest.Mocked<PasswordManagerService>;
     let service: UserServiceImpl;
     let originalEnv: NodeJS.ProcessEnv;
@@ -79,8 +93,9 @@ describe('UserService', () => {
     beforeEach(() => {
         repo = makeMockRepository();
         refreshTokenRepo = makeMockRefreshTokenRepository();
+        passwordResetTokenRepo = makeMockPasswordResetTokenRepository();
         passwordManager = makeMockPasswordManager();
-        service = new UserServiceImpl(repo, refreshTokenRepo, passwordManager);
+        service = new UserServiceImpl(repo, refreshTokenRepo, passwordResetTokenRepo, passwordManager);
 
         // Provide JWT env vars for tests that call authenticate
         originalEnv = { ...process.env };
@@ -505,6 +520,101 @@ describe('UserService', () => {
             const result = await service.updateProfile('user-uuid-1', { firstName: 'Alicia' });
 
             expect((result as unknown as Record<string, unknown>).password).toBeUndefined();
+        });
+    });
+
+    // ── requestPasswordReset ──────────────────────────────────────────────────
+
+    describe('requestPasswordReset', () => {
+        it('creates a reset token if the email exists', async () => {
+            const user = makeUser();
+            repo.findByEmail.mockResolvedValue(user);
+
+            await service.requestPasswordReset('alice@example.com');
+
+            expect(repo.findByEmail).toHaveBeenCalledWith('alice@example.com');
+            expect(passwordResetTokenRepo.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    userId: user.id,
+                    tokenHash: expect.any(String),
+                    expiresAt: expect.any(Date),
+                }),
+            );
+        });
+
+        it('does not create a reset token if the email does not exist, but does not throw', async () => {
+            repo.findByEmail.mockResolvedValue(null);
+
+            await service.requestPasswordReset('unknown@example.com');
+
+            expect(repo.findByEmail).toHaveBeenCalledWith('unknown@example.com');
+            expect(passwordResetTokenRepo.create).not.toHaveBeenCalled();
+        });
+
+        it('throws BadRequestError for invalid email', async () => {
+            await expect(service.requestPasswordReset('invalid-email')).rejects.toThrow(BadRequestError);
+        });
+    });
+
+    // ── confirmPasswordReset ──────────────────────────────────────────────────
+
+    describe('confirmPasswordReset', () => {
+        it('updates password and marks token as used for a valid token', async () => {
+            const user = makeUser();
+            const token = {
+                id: 'token-id',
+                userId: user.id,
+                expiresAt: new Date(Date.now() + 3600000),
+                usedAt: undefined,
+            };
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(token as any);
+            passwordManager.toHash.mockResolvedValue('new-salt.new-hash');
+
+            await service.confirmPasswordReset('valid-token', 'NewPassword1');
+
+            expect(passwordResetTokenRepo.findByTokenHash).toHaveBeenCalled();
+            expect(passwordManager.toHash).toHaveBeenCalledWith('NewPassword1');
+            expect(repo.updatePassword).toHaveBeenCalledWith(user.id, 'new-salt.new-hash');
+            expect(passwordResetTokenRepo.markAsUsed).toHaveBeenCalledWith('token-id');
+            expect(refreshTokenRepo.revokeAllForUser).toHaveBeenCalledWith(user.id);
+        });
+
+        it('throws BadRequestError if token is missing', async () => {
+            await expect(service.confirmPasswordReset('', 'NewPassword1')).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError if token does not exist', async () => {
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(null);
+
+            await expect(
+                service.confirmPasswordReset('invalid-token', 'NewPassword1'),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError if token is already used', async () => {
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'token-id',
+                usedAt: new Date(),
+            } as any);
+
+            await expect(
+                service.confirmPasswordReset('used-token', 'NewPassword1'),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError if token is expired', async () => {
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'token-id',
+                expiresAt: new Date(Date.now() - 3600000),
+            } as any);
+
+            await expect(
+                service.confirmPasswordReset('expired-token', 'NewPassword1'),
+            ).rejects.toThrow(BadRequestError);
+        });
+
+        it('throws BadRequestError if new password is weak', async () => {
+            await expect(service.confirmPasswordReset('token', 'weak')).rejects.toThrow(BadRequestError);
         });
     });
 });

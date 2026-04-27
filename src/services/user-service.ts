@@ -14,6 +14,7 @@ import {
 } from '../lib/validation';
 import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
+import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import { PasswordManagerService } from './password-manager-service';
 import { User } from '../entities/user';
 
@@ -54,6 +55,8 @@ export interface UserService {
     logout(refreshToken: string): Promise<void>;
     getProfile(userId: string): Promise<UserProfileDto>;
     updateProfile(userId: string, data: UpdateProfileDto): Promise<UserProfileDto>;
+    requestPasswordReset(email: string): Promise<void>;
+    confirmPasswordReset(token: string, newPassword: string): Promise<void>;
 }
 
 // ─── Mapper ───────────────────────────────────────────────────────────────────
@@ -77,6 +80,8 @@ export class UserServiceImpl implements UserService {
         @inject(TYPES.UserRepository) private readonly userRepository: UserRepository,
         @inject(TYPES.RefreshTokenRepository)
         private readonly refreshTokenRepository: RefreshTokenRepository,
+        @inject(TYPES.PasswordResetTokenRepository)
+        private readonly passwordResetTokenRepository: PasswordResetTokenRepository,
         @inject(TYPES.PasswordManagerService)
         private readonly passwordManager: PasswordManagerService,
     ) {}
@@ -295,5 +300,63 @@ export class UserServiceImpl implements UserService {
 
         const updated = await this.userRepository.update(userId, updateData);
         return toProfileDto(updated);
+    }
+
+    async requestPasswordReset(email: string): Promise<void> {
+        if (!email) {
+            throw new BadRequestError('Email is required');
+        }
+
+        const normalizedEmail = normalizeEmail(email);
+        const emailError = validateEmail(normalizedEmail);
+        if (emailError) {
+            throw new BadRequestError(emailError);
+        }
+
+        const user = await this.userRepository.findByEmail(normalizedEmail);
+
+        // Always return generic success, even if user doesn't exist
+        if (!user) {
+            return;
+        }
+
+        const token = crypto.randomBytes(32).toString('hex');
+        const tokenHash = this.hashToken(token);
+        const expiresAt = new Date(Date.now() + 3600000); // 1 hour expiration
+
+        await this.passwordResetTokenRepository.create({
+            userId: user.id,
+            tokenHash,
+            expiresAt,
+        });
+
+        // In a real app, we would send an email here.
+        // For this task, email delivery is out of scope.
+    }
+
+    async confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+        if (!token) {
+            throw new BadRequestError('Token is required');
+        }
+
+        const passwordError = validatePassword(newPassword);
+        if (passwordError) {
+            throw new BadRequestError(passwordError);
+        }
+
+        const tokenHash = this.hashToken(token);
+        const storedToken = await this.passwordResetTokenRepository.findByTokenHash(tokenHash);
+
+        if (!storedToken || storedToken.usedAt || storedToken.expiresAt < new Date()) {
+            // Generic error to not expose token existence
+            throw new BadRequestError('Invalid or expired token');
+        }
+
+        const hashedPassword = await this.passwordManager.toHash(newPassword);
+        await this.userRepository.updatePassword(storedToken.userId, hashedPassword);
+        await this.passwordResetTokenRepository.markAsUsed(storedToken.id);
+
+        // Revoke all refresh tokens for the user upon password reset
+        await this.refreshTokenRepository.revokeAllForUser(storedToken.userId);
     }
 }

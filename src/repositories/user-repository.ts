@@ -22,6 +22,7 @@ export interface UserRepository {
     findById(id: string): Promise<User | null>;
     create(data: CreateUserDto): Promise<User>;
     update(id: string, data: UpdateUserDto): Promise<User>;
+    updatePassword(id: string, passwordHash: string): Promise<void>;
 }
 
 @injectable()
@@ -57,5 +58,9 @@ export class UserRepositoryImpl implements UserRepository {
             user.lastName = data.lastName;
         }
         return this.repo.save(user);
+    }
+
+    async updatePassword(id: string, passwordHash: string): Promise<void> {
+        await this.repo.update(id, { password: passwordHash });
     }
 }

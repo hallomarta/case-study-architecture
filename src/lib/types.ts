@@ -4,4 +4,5 @@ export const TYPES = {
     PasswordManagerService: Symbol.for('PasswordManagerService'),
     UserRepository: Symbol.for('UserRepository'),
     RefreshTokenRepository: Symbol.for('RefreshTokenRepository'),
+    PasswordResetTokenRepository: Symbol.for('PasswordResetTokenRepository'),
 };

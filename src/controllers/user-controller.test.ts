@@ -20,6 +20,7 @@ import { UserServiceImpl } from '../services/user-service';
 import { PasswordManagerServiceImpl } from '../services/password-manager-service';
 import { UserRepository } from '../repositories/user-repository';
 import { RefreshTokenRepository } from '../repositories/refresh-token-repository';
+import { PasswordResetTokenRepository } from '../repositories/password-reset-token-repository';
 import { User } from '../entities/user';
 import { createApp } from '../app';
 
@@ -49,6 +50,7 @@ function makeMockRepository(overrides: Partial<UserRepository> = {}): jest.Mocke
         findById: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue(makeUser()),
         update: jest.fn().mockResolvedValue(makeUser()),
+        updatePassword: jest.fn().mockResolvedValue(undefined),
         ...overrides,
     } as jest.Mocked<UserRepository>;
 }
@@ -65,15 +67,30 @@ function makeMockRefreshTokenRepository(
     } as jest.Mocked<RefreshTokenRepository>;
 }
 
+function makeMockPasswordResetTokenRepository(
+    overrides: Partial<PasswordResetTokenRepository> = {},
+): jest.Mocked<PasswordResetTokenRepository> {
+    return {
+        create: jest.fn().mockResolvedValue({ id: 'prt-id' }),
+        findByTokenHash: jest.fn().mockResolvedValue(null),
+        markAsUsed: jest.fn().mockResolvedValue(undefined),
+        ...overrides,
+    } as jest.Mocked<PasswordResetTokenRepository>;
+}
+
 /** Build a signed JWT the same way the service does. */
 function buildToken(userId: string, email: string, secret: string = TEST_SECRET): string {
     return jwt.sign({ userId, email }, secret, { expiresIn: '1h' });
 }
 
 /** Create a minimal Express app with the UserController mounted. */
-function buildApp(repo: jest.Mocked<UserRepository>, refreshTokenRepo: jest.Mocked<RefreshTokenRepository>) {
+function buildApp(
+    repo: jest.Mocked<UserRepository>,
+    refreshTokenRepo: jest.Mocked<RefreshTokenRepository>,
+    passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>,
+) {
     const passwordManager = new PasswordManagerServiceImpl();
-    const userService = new UserServiceImpl(repo, refreshTokenRepo, passwordManager);
+    const userService = new UserServiceImpl(repo, refreshTokenRepo, passwordResetTokenRepo, passwordManager);
     const controller = new UserController(userService);
 
     return createApp(controller);
@@ -84,13 +101,15 @@ function buildApp(repo: jest.Mocked<UserRepository>, refreshTokenRepo: jest.Mock
 describe('UserController integration', () => {
     let repo: jest.Mocked<UserRepository>;
     let refreshTokenRepo: jest.Mocked<RefreshTokenRepository>;
+    let passwordResetTokenRepo: jest.Mocked<PasswordResetTokenRepository>;
     let app: any;
     let originalEnv: NodeJS.ProcessEnv;
 
     beforeEach(() => {
         repo = makeMockRepository();
         refreshTokenRepo = makeMockRefreshTokenRepository();
-        app = buildApp(repo, refreshTokenRepo);
+        passwordResetTokenRepo = makeMockPasswordResetTokenRepository();
+        app = buildApp(repo, refreshTokenRepo, passwordResetTokenRepo);
         originalEnv = { ...process.env };
         process.env.JWT_SECRET = TEST_SECRET;
         process.env.JWT_REFRESH_SECRET = 'refresh-secret';
@@ -560,6 +579,86 @@ describe('UserController integration', () => {
 
             expect(res.status).toBe(401);
             expect(res.body).toHaveProperty('error');
+        });
+    });
+
+    // ── POST /users/password-reset/request ────────────────────────────────────
+
+    describe('POST /users/password-reset/request', () => {
+        it('returns 202 and generic message for a valid email', async () => {
+            repo.findByEmail.mockResolvedValue(makeUser());
+
+            const res = await request(app)
+                .post('/users/password-reset/request')
+                .send({ email: 'alice@example.com' });
+
+            expect(res.status).toBe(202);
+            expect(res.body.message).toMatch(/reset link has been sent/);
+        });
+
+        it('returns 202 and generic message even for unknown email', async () => {
+            repo.findByEmail.mockResolvedValue(null);
+
+            const res = await request(app)
+                .post('/users/password-reset/request')
+                .send({ email: 'unknown@example.com' });
+
+            expect(res.status).toBe(202);
+            expect(res.body.message).toMatch(/reset link has been sent/);
+        });
+
+        it('returns 400 for invalid email payload', async () => {
+            const res = await request(app)
+                .post('/users/password-reset/request')
+                .send({ email: 'not-an-email' });
+
+            expect(res.status).toBe(400);
+        });
+    });
+
+    // ── POST /users/password-reset/confirm ────────────────────────────────────
+
+    describe('POST /users/password-reset/confirm', () => {
+        it('returns 200 on successful password reset', async () => {
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue({
+                id: 'token-id',
+                userId: 'user-uuid-1',
+                expiresAt: new Date(Date.now() + 3600000),
+                usedAt: undefined,
+            } as any);
+
+            const res = await request(app)
+                .post('/users/password-reset/confirm')
+                .send({ token: 'valid-token', newPassword: 'NewPassword1' });
+
+            expect(res.status).toBe(200);
+            expect(res.body.message).toMatch(/successfully/);
+        });
+
+        it('returns 400 for missing token', async () => {
+            const res = await request(app)
+                .post('/users/password-reset/confirm')
+                .send({ newPassword: 'NewPassword1' });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 for weak password', async () => {
+            const res = await request(app)
+                .post('/users/password-reset/confirm')
+                .send({ token: 'some-token', newPassword: 'weak' });
+
+            expect(res.status).toBe(400);
+        });
+
+        it('returns 400 for invalid or expired token', async () => {
+            passwordResetTokenRepo.findByTokenHash.mockResolvedValue(null);
+
+            const res = await request(app)
+                .post('/users/password-reset/confirm')
+                .send({ token: 'invalid-token', newPassword: 'NewPassword1' });
+
+            expect(res.status).toBe(400);
         });
     });
 });

@@ -22,6 +22,8 @@ export class UserController {
         this.router.post('/login', loginRateLimiter, this.login.bind(this));
         this.router.post('/refresh-token', this.refresh.bind(this));
         this.router.post('/logout', this.logout.bind(this));
+        this.router.post('/password-reset/request', this.requestPasswordReset.bind(this));
+        this.router.post('/password-reset/confirm', this.confirmPasswordReset.bind(this));
 
         // Protected routes
         this.router.get('/profile', authMiddleware, this.getProfile.bind(this));
@@ -79,6 +81,31 @@ export class UserController {
             const { refreshToken } = req.body ?? {};
             await this.userService.logout(refreshToken);
             res.status(204).send();
+        } catch (err) {
+            this.handleError(err, res);
+        }
+    }
+
+    // ── POST /password-reset/request ──────────────────────────────────────────
+
+    private async requestPasswordReset(req: Request, res: Response): Promise<void> {
+        try {
+            const { email } = req.body ?? {};
+            await this.userService.requestPasswordReset(email);
+            // Generic success response per requirements
+            res.status(202).json({ message: 'If the email exists, a reset link has been sent' });
+        } catch (err) {
+            this.handleError(err, res);
+        }
+    }
+
+    // ── POST /password-reset/confirm ──────────────────────────────────────────
+
+    private async confirmPasswordReset(req: Request, res: Response): Promise<void> {
+        try {
+            const { token, newPassword } = req.body ?? {};
+            await this.userService.confirmPasswordReset(token, newPassword);
+            res.status(200).json({ message: 'Password has been reset successfully' });
         } catch (err) {
             this.handleError(err, res);
         }

@@ -11,6 +11,8 @@ import {
     UserRepositoryImpl,
     RefreshTokenRepository,
     RefreshTokenRepositoryImpl,
+    PasswordResetTokenRepository,
+    PasswordResetTokenRepositoryImpl,
 } from './src/repositories';
 
 import { TYPES } from './src/lib';
@@ -26,3 +28,6 @@ diContainer
 // bind repositories
 diContainer.bind<UserRepository>(TYPES.UserRepository).to(UserRepositoryImpl);
 diContainer.bind<RefreshTokenRepository>(TYPES.RefreshTokenRepository).to(RefreshTokenRepositoryImpl);
+diContainer
+    .bind<PasswordResetTokenRepository>(TYPES.PasswordResetTokenRepository)
+    .to(PasswordResetTokenRepositoryImpl);
