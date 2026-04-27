@@ -52,7 +52,12 @@ const options: swaggerJsdoc.Options = {
             },
         },
     },
-    apis: ['./src/controllers/*.ts', './src/dtos/*.ts'],
+    apis: [
+        './src/controllers/*.ts',
+        './src/dtos/*.ts',
+        './dist/src/controllers/*.js',
+        './dist/src/dtos/*.js',
+    ],
 };
 
 export const swaggerSpec = swaggerJsdoc(options);
