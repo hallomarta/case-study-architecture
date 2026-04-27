@@ -1,7 +1,6 @@
 import { SSMClient, GetParametersCommand } from '@aws-sdk/client-ssm';
 
-import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
-import { DataSource } from 'typeorm';
+import { DataSource, DataSourceOptions } from 'typeorm';
 import { User } from './entities/user';
 
 const getParametersFromSSM = async () => {
@@ -38,9 +37,16 @@ const getParametersFromSSM = async () => {
 
 // Configuration for Datasource
 export const getDataSource = async (): Promise<DataSource> => {
-    let options: PostgresConnectionOptions;
+    let options: DataSourceOptions;
 
-    if (process.env.DATABASE_HOST) {
+    if (process.env.DATABASE_TYPE === 'sqlite') {
+        options = {
+            type: 'sqlite',
+            database: process.env.DATABASE_NAME || 'database.sqlite',
+            entities: [User],
+            synchronize: true,
+        };
+    } else if (process.env.DATABASE_HOST) {
         // Development: read connection params from environment variables
         options = {
             type: 'postgres',
